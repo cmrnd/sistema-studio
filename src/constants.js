@@ -1,0 +1,60 @@
+import { Home, CalendarDays, Users, HeartPulse, FileText, DollarSign, ClipboardCheck } from "lucide-react";
+
+export const DIAS_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+export const DIAS_SEMANA_ABREV = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+export const MESES = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+];
+export const MODALIDADES = ["Pilates Aparelhos"];
+
+// horários oficiais de aula do estúdio, usados no agrupamento "dia/noite" da Home e nas opções de aulas fixas
+export const HORARIOS_DIA = ["07:00", "08:00", "09:00", "10:00", "11:00"];
+export const HORARIOS_NOITE = ["15:00", "16:00", "17:00", "18:15", "19:15", "20:15"];
+export const HORARIOS_OFICIAIS = [...HORARIOS_DIA, ...HORARIOS_NOITE];
+
+// turnos usados no seletor da Home e da tela de Presenças (um período por vez)
+export const TURNOS = [
+  { id: "manha", label: "Manhã" },
+  { id: "tarde", label: "Tarde / Noite" },
+];
+
+// opções de status de presença (tela Presenças), na ordem em que aparecem no menu do botão
+export const PRESENCA_STATUS = [
+  { id: "presenca", label: "Presença", color: "#2E7D32", bg: "#E1F0E1" },
+  { id: "falta", label: "Falta", color: "#B3261E", bg: "#FBE4E2" },
+  { id: "desmarcou", label: "Desmarcou", color: "#B26A00", bg: "#FBEBD2" },
+  { id: "desmarcou_ultima_hora", label: "Desmarcou Última Hora", color: "#8C1D18", bg: "#F6DAD8" },
+  { id: "studio_desmarcou", label: "Studio Desmarcou", color: "#4A4A4A", bg: "#E7E5E0" },
+];
+
+export const FERIADOS = [
+  { data: "2026-01-01", nome: "Confraternização Universal" },
+  { data: "2026-02-16", nome: "Carnaval" },
+  { data: "2026-02-17", nome: "Carnaval" },
+  { data: "2026-04-03", nome: "Paixão de Cristo" },
+  { data: "2026-04-21", nome: "Tiradentes" },
+  { data: "2026-05-01", nome: "Dia do Trabalho" },
+  { data: "2026-06-04", nome: "Corpus Christi" },
+  { data: "2026-09-07", nome: "Independência do Brasil" },
+  { data: "2026-10-12", nome: "Nossa Senhora Aparecida" },
+  { data: "2026-11-02", nome: "Finados" },
+  { data: "2026-11-15", nome: "Proclamação da República" },
+  { data: "2026-11-20", nome: "Consciência Negra" },
+  { data: "2026-12-25", nome: "Natal" },
+  { data: "2027-01-01", nome: "Confraternização Universal" },
+];
+
+export const NAV_ITEMS = [
+  { id: "inicio", label: "Início", icon: Home, roles: ["admin", "instrutor", "fisio"] },
+  { id: "agenda", label: "Agenda", icon: CalendarDays, roles: ["admin", "instrutor", "fisio"] },
+  { id: "presencas", label: "Presenças", icon: ClipboardCheck, roles: ["admin", "instrutor", "fisio"] },
+  { id: "alunos", label: "Alunos", icon: Users, roles: ["admin", "instrutor"] },
+  { id: "fisio", label: "Fisio", icon: HeartPulse, roles: ["admin", "fisio"] },
+  { id: "contratos", label: "Contratos", icon: FileText, roles: ["admin"] },
+  { id: "financeiro", label: "Financeiro", icon: DollarSign, roles: ["admin"] },
+];
+
+export const PAPEL_LABEL = { admin: "Administração", instrutor: "Instrutor(a)", fisio: "Fisioterapeuta" };
+
+export const STORAGE_KEY = "studio_db_v1";

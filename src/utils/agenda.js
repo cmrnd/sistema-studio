@@ -1,0 +1,64 @@
+import { parseISO, getIdade } from "./date";
+import { HORARIOS_DIA, HORARIOS_NOITE } from "../constants";
+
+// alunos que fazem aniversário hoje (usado no Dashboard)
+export function getAniversariantesHoje(alunos, hojeISO) {
+  const [, mm, dd] = hojeISO.split("-");
+  return alunos
+    .filter((a) => a.dataNascimento && a.dataNascimento.split("-")[1] === mm && a.dataNascimento.split("-")[2] === dd)
+    .map((a) => ({ ...a, idade: getIdade(a.dataNascimento) }));
+}
+
+// as chaves de exceção têm o formato "AAAA-MM-DD_idDoAluno_HH:MM" — como o id
+// do aluno pode conter "_" (ex: "al_002"), não dá pra usar split("_") ingênuo;
+// a data é sempre o primeiro token e o horário é sempre o último.
+function parseExceptionKey(key) {
+  const parts = key.split("_");
+  const data = parts[0];
+  const horario = parts[parts.length - 1];
+  const alunoId = parts.slice(1, -1).join("_");
+  return { data, alunoId, horario };
+}
+
+// monta a lista de aulas de um dia: aulas fixas + desmarques + reposições que caem nessa data
+export function getAulasDoDia(db, dateISO) {
+  const dow = parseISO(dateISO).getDay();
+  const itens = [];
+  db.alunos.filter((a) => a.status === "ativo").forEach((a) => {
+    (a.aulasFixas || []).filter((af) => af.diaSemana === dow).forEach((af) => {
+      const key = `${dateISO}_${a.id}_${af.horario}`;
+      const exc = db.exceptions[key];
+      const base = { key, exceptionKey: key, alunoId: a.id, alunoNome: a.nome, horario: af.horario, horarioOriginal: af.horario, modalidade: a.modalidade, instrutor: a.instrutor };
+      if (exc && exc.tipo === "desmarcada") {
+        itens.push({ ...base, status: "desmarcada", obs: exc.obs });
+      } else if (exc && exc.tipo === "reposicao") {
+        itens.push({ ...base, status: "remanejada", obs: exc.obs, novaData: exc.novaData, novoHorario: exc.novoHorario });
+      } else {
+        itens.push({ ...base, status: "fixa" });
+      }
+    });
+  });
+  Object.entries(db.exceptions).forEach(([key, exc]) => {
+    if (exc.tipo === "reposicao" && exc.novaData === dateISO) {
+      const { data: origData, alunoId, horario: horarioOriginal } = parseExceptionKey(key);
+      const aluno = db.alunos.find((a) => a.id === alunoId);
+      if (aluno) {
+        itens.push({
+          key: key + "_rep", exceptionKey: key, alunoId, alunoNome: aluno.nome,
+          horario: exc.novoHorario || "—", horarioOriginal, modalidade: aluno.modalidade, instrutor: aluno.instrutor,
+          status: "reposicao", origemData: origData, obs: exc.obs, novaData: dateISO, novoHorario: exc.novoHorario,
+        });
+      }
+    }
+  });
+  return itens.sort((a, b) => (a.horario || "").localeCompare(b.horario || ""));
+}
+
+// agrupa uma lista de aulas (ex: retorno de getAulasDoDia) nos períodos "dia" e "noite"
+// do estúdio, no estilo Google Agenda; aulas fora dos horários oficiais caem em "noite"
+// por padrão para nunca desaparecer da tela.
+export function agruparAulasPorPeriodo(aulas) {
+  const dia = aulas.filter((a) => HORARIOS_DIA.includes(a.horario));
+  const noite = aulas.filter((a) => !HORARIOS_DIA.includes(a.horario));
+  return { dia, noite };
+}
