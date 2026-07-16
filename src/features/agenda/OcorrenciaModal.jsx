@@ -6,11 +6,13 @@ import { formatDateBR } from "../../utils/date";
 
 // modal da Agenda: registrar OU editar um desmarque/reposição de uma aula fixa.
 // em modo de edição (quando `initial` é passado), aluno/horário ficam fixos —
-// só dá pra mudar o tipo, a nova data/horário e as observações.
-export function OcorrenciaModal({ data, alunosOpcoes, initial, onClose, onSave }) {
+// só dá pra mudar o tipo, a nova data/horário e as observações. `preSelecionado`
+// é usado ao clicar direto num bloco da timeline: só define o valor inicial do
+// aluno/horário no modo de registro, o dropdown continua editável.
+export function OcorrenciaModal({ data, alunosOpcoes, initial, preSelecionado, onClose, onSave }) {
   const isEdicao = !!initial;
-  const [alunoId, setAlunoId] = useState(initial?.alunoId ?? alunosOpcoes[0]?.alunoId ?? "");
-  const [horario, setHorario] = useState(initial?.horario ?? alunosOpcoes[0]?.horario ?? "");
+  const [alunoId, setAlunoId] = useState(initial?.alunoId ?? preSelecionado?.alunoId ?? alunosOpcoes[0]?.alunoId ?? "");
+  const [horario, setHorario] = useState(initial?.horario ?? preSelecionado?.horario ?? alunosOpcoes[0]?.horario ?? "");
   const [tipo, setTipo] = useState(initial?.tipo ?? "desmarcada");
   const [novaData, setNovaData] = useState(initial?.novaData ?? "");
   const [novoHorario, setNovoHorario] = useState(initial?.novoHorario ?? "");

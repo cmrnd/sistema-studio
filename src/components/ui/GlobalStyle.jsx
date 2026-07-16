@@ -16,6 +16,7 @@ export function GlobalStyle() {
       .ss-input:focus { outline: none; border-color: ${C.accent} !important; box-shadow: 0 0 0 3px ${C.accentSoft}; }
       .ss-btn-accent:hover { background: ${C.accentDark} !important; }
       .ss-row:hover { background: ${C.bg}; }
+      .ss-bloco-aula:hover { filter: brightness(0.96); }
       @media (max-width: 760px) {
         .ss-grid-dash, .ss-grid-agenda, .ss-grid-ficha { grid-template-columns: 1fr !important; }
       }
