@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { C, inputStyle } from "../../theme";
 import { Modal, Field, Button } from "../../components/ui";
+import { HORARIOS_TURNO } from "../../constants";
 import { formatDateBR } from "../../utils/date";
 
 // modal da Agenda: registrar OU editar um desmarque/reposição de uma aula fixa.
@@ -9,24 +10,42 @@ import { formatDateBR } from "../../utils/date";
 // só dá pra mudar o tipo, a nova data/horário e as observações. `preSelecionado`
 // é usado ao clicar direto num bloco da timeline: só define o valor inicial do
 // aluno/horário no modo de registro, o dropdown continua editável.
-export function OcorrenciaModal({ data, alunosOpcoes, initial, preSelecionado, onClose, onSave }) {
+export function OcorrenciaModal({ data, alunosOpcoes, initial, preSelecionado, fisios, onClose, onSave, onLimparPresenca }) {
   const isEdicao = !!initial;
+  // regra de negócio (reposição): uma aula de reposição não pode gerar outra
+  // reposição — cada aula original só pode ser reagendada uma vez. `origemReposicao`
+  // vem marcado na exceção assim que ela vira reposição pela primeira vez (ver
+  // AgendaView.salvarOcorrencia) e nunca é desfeito, mesmo que depois seja
+  // desmarcada — essa trava vale tanto editando pelo bloco de destino (reposição)
+  // quanto pela própria aula original (que continua "desmarcada" na sua data).
+  const bloqueiaPorOrigemReposicao = !!initial?.origemReposicao;
   const [alunoId, setAlunoId] = useState(initial?.alunoId ?? preSelecionado?.alunoId ?? alunosOpcoes[0]?.alunoId ?? "");
   const [horario, setHorario] = useState(initial?.horario ?? preSelecionado?.horario ?? alunosOpcoes[0]?.horario ?? "");
   const [tipo, setTipo] = useState(initial?.tipo ?? "desmarcada");
   const [novaData, setNovaData] = useState(initial?.novaData ?? "");
   const [novoHorario, setNovoHorario] = useState(initial?.novoHorario ?? "");
   const [obs, setObs] = useState(initial?.obs ?? "");
+  const [fisioterapeutaId, setFisioterapeutaId] = useState(
+    initial?.fisioterapeutaId ?? preSelecionado?.responsavelFisioPadrao ?? alunosOpcoes[0]?.responsavelFisioPadrao ?? ""
+  );
 
   const itemSelecionado = isEdicao
-    ? { alunoId, horario }
+    ? { alunoId, horario, key: initial.key }
     : alunosOpcoes.find((o) => o.alunoId === alunoId && o.horario === horario);
+
+  // regra de negócio (Presenças é a fonte única da verdade): uma aula já marcada
+  // como Presença na tela Presenças é considerada concluída — não dá pra desmarcar
+  // nem criar reposição a partir dela por aqui. A única forma de mudar isso é a
+  // exceção administrativa abaixo (Remover presença), nunca o fluxo normal.
+  const presencaStatusAtual = isEdicao ? initial?.presencaStatus : itemSelecionado?.presencaStatus;
+  const bloqueiaPorPresenca = presencaStatusAtual === "presenca";
+  const bloqueiaReposicao = bloqueiaPorOrigemReposicao || bloqueiaPorPresenca;
 
   function salvar() {
     if (!itemSelecionado) return;
     onSave({
       key: isEdicao ? initial.exceptionKey : `${data}_${alunoId}_${horario}`,
-      alunoId, tipo, obs,
+      alunoId, horario, tipo, obs, fisioterapeutaId: fisioterapeutaId || undefined,
       novaData: tipo === "reposicao" ? novaData : undefined,
       novoHorario: tipo === "reposicao" ? novoHorario : undefined,
     });
@@ -45,33 +64,90 @@ export function OcorrenciaModal({ data, alunosOpcoes, initial, preSelecionado, o
           </select>
         )}
       </Field>
-      <Field label="Tipo de ocorrência">
-        <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" onClick={() => setTipo("desmarcada")} style={{ flex: 1, padding: "9px", borderRadius: 8, border: `1px solid ${tipo === "desmarcada" ? C.danger : C.border}`, background: tipo === "desmarcada" ? C.dangerSoft : "#fff", color: tipo === "desmarcada" ? C.danger : C.ink, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Desmarcar</button>
-          <button type="button" onClick={() => setTipo("reposicao")} style={{ flex: 1, padding: "9px", borderRadius: 8, border: `1px solid ${tipo === "reposicao" ? C.accent : C.border}`, background: tipo === "reposicao" ? C.accentSoft : "#fff", color: tipo === "reposicao" ? C.accentDark : C.ink, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Repor em outra data</button>
-        </div>
-      </Field>
-      {tipo === "reposicao" && (
-        <div style={{ display: "flex", gap: 10 }}>
-          <div style={{ flex: 1 }}>
-            <Field label="Nova data">
-              <input type="date" className="ss-input" style={inputStyle} value={novaData} onChange={(e) => setNovaData(e.target.value)} />
-            </Field>
+
+      {bloqueiaPorPresenca ? (
+        <>
+          <div style={{ padding: "12px 14px", background: C.bg, borderRadius: 10, marginBottom: 14 }}>
+            <p style={{ fontSize: 12.5, color: C.ink, margin: 0, fontWeight: 600 }}>Presença já registrada</p>
+            <p style={{ fontSize: 12, color: C.inkSoft, margin: "6px 0 0" }}>
+              Essa aula foi marcada como Presença na tela Presenças e está considerada concluída — não é possível desmarcar nem criar reposição a partir dela por aqui.
+            </p>
           </div>
-          <div style={{ flex: 1 }}>
-            <Field label="Novo horário">
-              <input type="time" className="ss-input" style={inputStyle} value={novoHorario} onChange={(e) => setNovoHorario(e.target.value)} />
-            </Field>
+          <button
+            type="button"
+            onClick={() => itemSelecionado?.key && onLimparPresenca?.(itemSelecionado.key)}
+            style={{ width: "100%", padding: "9px", borderRadius: 8, border: `1px solid ${C.border}`, background: "#fff", color: C.inkSoft, fontSize: 12.5, fontWeight: 600, cursor: "pointer", marginBottom: 6 }}
+          >
+            Remover presença (exceção administrativa)
+          </button>
+          <p style={{ fontSize: 11, color: C.inkSoft, marginBottom: 14 }}>
+            Use apenas em situações excepcionais (ex.: imprevisto grave do aluno mesmo após o comparecimento). Isso libera novamente desmarcar ou reagendar essa aula.
+          </p>
+          <Button variant="secondary" onClick={onClose} full>Fechar</Button>
+        </>
+      ) : (
+        <>
+          <Field label="Tipo de ocorrência">
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" onClick={() => setTipo("desmarcada")} style={{ flex: 1, padding: "9px", borderRadius: 8, border: `1px solid ${tipo === "desmarcada" ? C.danger : C.border}`, background: tipo === "desmarcada" ? C.dangerSoft : "#fff", color: tipo === "desmarcada" ? C.danger : C.ink, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Desmarcar</button>
+              <button
+                type="button"
+                onClick={() => !bloqueiaReposicao && setTipo("reposicao")}
+                disabled={bloqueiaReposicao}
+                title={bloqueiaReposicao ? "Esta aula já é uma reposição e não pode ser reagendada novamente." : undefined}
+                style={{
+                  flex: 1, padding: "9px", borderRadius: 8, fontSize: 13, fontWeight: 600,
+                  border: `1px solid ${bloqueiaReposicao ? C.border : tipo === "reposicao" ? C.accent : C.border}`,
+                  background: bloqueiaReposicao ? C.borderSoft : tipo === "reposicao" ? C.accentSoft : "#fff",
+                  color: bloqueiaReposicao ? C.inkSoft : tipo === "reposicao" ? C.accentDark : C.ink,
+                  cursor: bloqueiaReposicao ? "not-allowed" : "pointer", opacity: bloqueiaReposicao ? 0.7 : 1,
+                }}
+              >
+                Reposição
+              </button>
+            </div>
+            {bloqueiaPorOrigemReposicao && (
+              <p style={{ fontSize: 11.5, color: C.inkSoft, marginTop: 6 }}>
+                Esta aula já é uma reposição e não pode ser reagendada novamente — só é possível desmarcá-la (aula perdida).
+              </p>
+            )}
+          </Field>
+          {tipo === "reposicao" && (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 14px" }}>
+              <Field label="Nova data">
+                <input type="date" className="ss-input" style={inputStyle} value={novaData} disabled={bloqueiaReposicao} onChange={(e) => setNovaData(e.target.value)} />
+              </Field>
+              <Field label="Novo horário">
+                <select className="ss-input" style={inputStyle} value={novoHorario} disabled={bloqueiaReposicao} onChange={(e) => setNovoHorario(e.target.value)}>
+                  <option value="">Selecionar...</option>
+                  {novoHorario && !HORARIOS_TURNO.manha.includes(novoHorario) && !HORARIOS_TURNO.tarde.includes(novoHorario) && (
+                    <option value={novoHorario}>{novoHorario}</option>
+                  )}
+                  <optgroup label="Manhã">
+                    {HORARIOS_TURNO.manha.map((h) => <option key={h} value={h}>{h}</option>)}
+                  </optgroup>
+                  <optgroup label="Tarde / Noite">
+                    {HORARIOS_TURNO.tarde.map((h) => <option key={h} value={h}>{h}</option>)}
+                  </optgroup>
+                </select>
+              </Field>
+            </div>
+          )}
+          <Field label="Fisioterapeuta responsável">
+            <select className="ss-input" style={inputStyle} value={fisioterapeutaId} onChange={(e) => setFisioterapeutaId(e.target.value)}>
+              <option value="">Nenhum</option>
+              {fisios.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+            </select>
+          </Field>
+          <Field label="Observações">
+            <textarea className="ss-input" style={{ ...inputStyle, minHeight: 64, resize: "vertical" }} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Motivo, combinado com o aluno, etc." />
+          </Field>
+          <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+            <Button variant="secondary" onClick={onClose} full>Cancelar</Button>
+            <Button onClick={salvar} icon={Check} full disabled={tipo === "reposicao" && (!novaData || !novoHorario)}>Salvar</Button>
           </div>
-        </div>
+        </>
       )}
-      <Field label="Observações">
-        <textarea className="ss-input" style={{ ...inputStyle, minHeight: 64, resize: "vertical" }} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Motivo, combinado com o aluno, etc." />
-      </Field>
-      <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-        <Button variant="secondary" onClick={onClose} full>Cancelar</Button>
-        <Button onClick={salvar} icon={Check} full disabled={tipo === "reposicao" && (!novaData || !novoHorario)}>Salvar</Button>
-      </div>
     </Modal>
   );
 }

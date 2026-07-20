@@ -19,6 +19,7 @@ function AppShell() {
   const { db, setDb, loaded } = useDb();
   const { loggedUser, logout } = useAuth();
   const [view, setView] = useState("inicio");
+  const [sidebarRecolhida, setSidebarRecolhida] = useState(false);
 
   if (!loaded || !db) return <LoadingScreen />;
   if (!loggedUser) return <LoginScreen users={db.users} />;
@@ -26,11 +27,14 @@ function AppShell() {
   return (
     <div className="ss-body" style={{ display: "flex", minHeight: "100vh", background: C.bg }}>
       <GlobalStyle />
-      <Sidebar loggedUser={loggedUser} view={view} setView={setView} onLogout={logout} />
+      <Sidebar
+        loggedUser={loggedUser} view={view} setView={setView} onLogout={logout}
+        collapsed={sidebarRecolhida} onToggleCollapsed={() => setSidebarRecolhida((c) => !c)}
+      />
       <main className="ss-scroll" style={{ flex: 1, padding: "28px 32px", overflowY: "auto", maxHeight: "100vh" }}>
         {view === "inicio" && <Dashboard db={db} loggedUser={loggedUser} />}
         {view === "agenda" && <AgendaView db={db} setDb={setDb} />}
-        {view === "presencas" && <PresencasView db={db} />}
+        {view === "presencas" && <PresencasView db={db} setDb={setDb} />}
         {view === "alunos" && <AlunosView db={db} setDb={setDb} />}
         {view === "fisio" && <FisioView db={db} setDb={setDb} loggedUser={loggedUser} />}
         {view === "contratos" && <ContratosView db={db} setDb={setDb} />}

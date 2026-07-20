@@ -8,42 +8,48 @@ import { getAulasDoDia, agruparAulasPorPeriodo } from "../../utils/agenda";
 
 const COLUNAS = "56px 1.4fr 1fr 1fr 200px";
 
-// tela "Presenças": registro rápido do status de cada aula do turno (presença, falta,
-// desmarque...) para substituir a anotação manual feita hoje no Google Agenda/planilha.
-// Nesta primeira versão os status ficam só em React state — `salvarAlteracoes` é o
-// único ponto a trocar por uma chamada de API/serviço quando o backend entrar.
-export function PresencasView({ db }) {
+// tela "Presenças": registro do status de cada aula do turno (presença, falta,
+// desmarque...) — é a fonte única da verdade sobre o status de cada aula em todo
+// o sistema (ver `db.presencas`, em utils/agenda.js e utils/statusDia.js); a
+// Agenda só LÊ esse status pra exibir, nunca o gera ou recalcula por conta própria.
+// `rascunho` guarda só as edições ainda não salvas nesta visita à tela — ao clicar
+// em "Salvar alterações", elas viram parte de `db.presencas` (persistido junto com
+// o resto do app). `salvarAlteracoes` é o único ponto a trocar por uma chamada de
+// API/serviço quando o backend entrar, sem mexer no resto da tela.
+export function PresencasView({ db, setDb }) {
   const [dataSelecionada, setDataSelecionada] = useState(toISO(new Date()));
   const [turno, setTurno] = useState("manha");
-  const [statusPorAula, setStatusPorAula] = useState({});
-  const [statusSalvo, setStatusSalvo] = useState({});
+  const [rascunho, setRascunho] = useState({});
   const [salvando, setSalvando] = useState(false);
   const [salvoRecentemente, setSalvoRecentemente] = useState(false);
 
-  const aulasDoDia = useMemo(
-    () => getAulasDoDia(db, dataSelecionada).filter((a) => a.status !== "remanejada"),
-    [db, dataSelecionada]
-  );
+  const aulasDoDia = useMemo(() => getAulasDoDia(db, dataSelecionada), [db, dataSelecionada]);
   const { dia: aulasManha, noite: aulasTarde } = useMemo(() => agruparAulasPorPeriodo(aulasDoDia), [aulasDoDia]);
   const aulasDoTurno = turno === "manha" ? aulasManha : aulasTarde;
 
+  // valor exibido: o rascunho local (se essa aula foi tocada nesta visita) sempre
+  // sobrepõe o que já está salvo em db.presencas.
+  function statusAtual(aulaKey) {
+    return aulaKey in rascunho ? rascunho[aulaKey] : db.presencas?.[aulaKey];
+  }
+
   const dirty = useMemo(
-    () => Object.keys(statusPorAula).some((k) => statusPorAula[k] !== statusSalvo[k]),
-    [statusPorAula, statusSalvo]
+    () => Object.keys(rascunho).some((k) => rascunho[k] !== db.presencas?.[k]),
+    [rascunho, db.presencas]
   );
-  const registradas = aulasDoTurno.filter((a) => statusPorAula[a.key]).length;
+  const registradas = aulasDoTurno.filter((a) => statusAtual(a.key)).length;
 
   function alterarStatus(aulaKey, statusId) {
-    setStatusPorAula((prev) => ({ ...prev, [aulaKey]: statusId }));
+    setRascunho((prev) => ({ ...prev, [aulaKey]: statusId }));
   }
 
   function salvarAlteracoes() {
     setSalvando(true);
-    // integração futura: enviar `registros` para a API/serviço de presenças
-    // (ex.: presencaService.salvar(registros)) em vez de só guardar em memória.
-    const registros = Object.entries(statusPorAula).map(([aulaKey, status]) => ({ aulaKey, status }));
+    // integração futura: chamar aqui o serviço/API de presenças em vez de gravar
+    // direto no db compartilhado — o restante da tela não muda.
     setTimeout(() => {
-      setStatusSalvo(statusPorAula);
+      setDb((prev) => ({ ...prev, presencas: { ...prev.presencas, ...rascunho } }));
+      setRascunho({});
       setSalvando(false);
       setSalvoRecentemente(true);
       setTimeout(() => setSalvoRecentemente(false), 2500);
@@ -99,7 +105,7 @@ export function PresencasView({ db }) {
                   <span style={{ fontSize: 13, fontWeight: 600, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.alunoNome}</span>
                   <span style={{ fontSize: 12.5, color: C.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.modalidade}</span>
                   <span style={{ fontSize: 12.5, color: C.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.instrutor || "—"}</span>
-                  <StatusPresencaSelect value={statusPorAula[a.key]} onChange={(statusId) => alterarStatus(a.key, statusId)} />
+                  <StatusPresencaSelect value={statusAtual(a.key)} onChange={(statusId) => alterarStatus(a.key, statusId)} />
                 </div>
               ))}
             </div>

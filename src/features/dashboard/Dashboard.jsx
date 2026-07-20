@@ -56,7 +56,7 @@ function TimelinePeriodo({ icon: Icon, titulo, horarios, aulas }) {
 // tela "Início": resumo do dia (aulas de hoje, aniversariantes, próximo feriado, contadores)
 export function Dashboard({ db, loggedUser }) {
   const hojeISO = toISO(new Date());
-  const aulasHoje = useMemo(() => getAulasDoDia(db, hojeISO).filter((a) => a.status !== "remanejada"), [db]);
+  const aulasHoje = useMemo(() => getAulasDoDia(db, hojeISO), [db]);
   const { dia: aulasDia, noite: aulasNoite } = useMemo(() => agruparAulasPorPeriodo(aulasHoje), [aulasHoje]);
   const aniversariantes = useMemo(() => getAniversariantesHoje(db.alunos, hojeISO), [db]);
   const proximoFeriado = useMemo(() => getProximoFeriado(hojeISO), []);

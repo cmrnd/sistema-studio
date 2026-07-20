@@ -1,13 +1,19 @@
-import { ArrowLeft, Edit2, Cake, Phone, Mail, MapPin, ClipboardList } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeft, Edit2, Cake, Phone, Mail, MapPin, ClipboardList, FileText } from "lucide-react";
 import { C } from "../../theme";
 import { Card, Badge, StatusBadge, EmptyState, Button } from "../../components/ui";
 import { getIdade, formatDateBR, diaSemanaLabel } from "../../utils/date";
 import { formatMoney } from "../../utils/format";
+import { RelatorioPlanoModal } from "./RelatorioPlanoModal";
+
+const COLUNAS_HISTORICO = "100px 190px 140px 180px 1fr";
 
 // ficha completa de um aluno: dados, aulas fixas e histórico de reposições/desmarques
-export function FichaAluno({ aluno, contratos, onBack, onEdit }) {
+export function FichaAluno({ aluno, contratos, fisios = [], onBack, onEdit }) {
   const idade = getIdade(aluno.dataNascimento);
   const contrato = contratos.find((c) => c.alunoId === aluno.id && c.status === "ativo");
+  const [relatorioAberto, setRelatorioAberto] = useState(false);
+  const historicoOrdenado = [...(aluno.historicoReposicoes || [])].sort((a, b) => a.data.localeCompare(b.data));
   return (
     <div className="ss-fade">
       <button onClick={onBack} style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", color: C.inkSoft, fontSize: 13, cursor: "pointer", marginBottom: 14, padding: 0 }}>
@@ -56,27 +62,45 @@ export function FichaAluno({ aluno, contratos, onBack, onEdit }) {
         </Card>
 
         <Card style={{ gridColumn: "1 / -1" }}>
-          <h3 className="ss-display" style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Histórico de reposições e desmarques</h3>
-          {(!aluno.historicoReposicoes || aluno.historicoReposicoes.length === 0) ? (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
+            <h3 className="ss-display" style={{ fontSize: 14, fontWeight: 700, margin: 0 }}>Histórico de reposições e desmarques</h3>
+            <Button variant="secondary" icon={FileText} onClick={() => setRelatorioAberto(true)}>Gerar relatório do plano atual</Button>
+          </div>
+          {historicoOrdenado.length === 0 ? (
             <EmptyState icon={ClipboardList} text="Nenhum registro até o momento." />
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-              {[...aluno.historicoReposicoes].reverse().map((h) => (
-                <div key={h.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "9px 10px", background: C.bg, borderRadius: 8 }}>
-                  <div>
-                    <span className="ss-mono" style={{ fontSize: 12, fontWeight: 600 }}>{formatDateBR(h.data)}</span>
-                    {h.tipo === "reposicao" && h.novaData && (
-                      <span className="ss-mono" style={{ fontSize: 11.5, color: C.inkSoft }}> → {formatDateBR(h.novaData)} {h.novoHorario}</span>
-                    )}
-                    {h.obs && <div style={{ fontSize: 11.5, color: C.inkSoft, marginTop: 2 }}>{h.obs}</div>}
-                  </div>
-                  <StatusBadge status={h.tipo} />
+            <div style={{ overflowX: "auto" }}>
+              <div style={{ minWidth: 760 }}>
+                <div style={{ display: "grid", gridTemplateColumns: COLUNAS_HISTORICO, gap: 10, padding: "0 10px 8px", fontSize: 11, fontWeight: 600, color: C.inkSoft, textTransform: "uppercase", letterSpacing: 0.3 }}>
+                  <span>Data</span>
+                  <span>Status</span>
+                  <span>Data Reposição</span>
+                  <span>Profissional</span>
+                  <span>Observação</span>
                 </div>
-              ))}
+                <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+                  {historicoOrdenado.map((h) => {
+                    const fisioNome = fisios.find((f) => f.id === h.fisioterapeutaId)?.nome;
+                    return (
+                      <div key={h.id} style={{ display: "grid", gridTemplateColumns: COLUNAS_HISTORICO, gap: 10, alignItems: "center", padding: "8px 10px", background: C.bg, borderRadius: 8 }}>
+                        <span className="ss-mono" style={{ fontSize: 12, fontWeight: 600 }}>{formatDateBR(h.data)}{h.horario ? ` · ${h.horario}` : ""}</span>
+                        <div><StatusBadge status={h.tipo} /></div>
+                        <span className="ss-mono" style={{ fontSize: 11.5, color: C.inkSoft }}>
+                          {h.tipo === "reposicao" && h.novaData ? `${formatDateBR(h.novaData)} ${h.novoHorario || ""}`.trimEnd() : "—"}
+                        </span>
+                        <div>{fisioNome ? <Badge tone="accent">{fisioNome}</Badge> : <span style={{ fontSize: 11.5, color: C.inkSoft }}>—</span>}</div>
+                        <span style={{ fontSize: 11.5, color: C.inkSoft }}>{h.obs || "—"}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
         </Card>
       </div>
+
+      {relatorioAberto && <RelatorioPlanoModal aluno={aluno} contrato={contrato} onClose={() => setRelatorioAberto(false)} />}
     </div>
   );
 }

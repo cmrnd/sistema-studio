@@ -13,11 +13,20 @@ export const HORARIOS_DIA = ["07:00", "08:00", "09:00", "10:00", "11:00"];
 export const HORARIOS_NOITE = ["15:00", "16:00", "17:00", "18:15", "19:15", "20:15"];
 export const HORARIOS_OFICIAIS = [...HORARIOS_DIA, ...HORARIOS_NOITE];
 
-// turnos usados no seletor da Home e da tela de Presenças (um período por vez)
+// turnos usados no seletor da Home, da tela de Presenças e da Agenda (um período por vez)
 export const TURNOS = [
   { id: "manha", label: "Manhã" },
   { id: "tarde", label: "Tarde / Noite" },
 ];
+
+// horários oficiais por turno usados na Agenda (seletor de "Novo horário" da reposição
+// e no filtro de turno do painel do dia). Fixos no front-end nesta etapa; no futuro
+// virão do banco de dados — por isso ficam isolados aqui em vez de reaproveitar
+// HORARIOS_DIA/HORARIOS_NOITE, que servem outras telas (Alunos, Home) e não devem mudar.
+export const HORARIOS_TURNO = {
+  manha: ["07:00", "08:00", "09:00", "10:00", "11:00"],
+  tarde: ["15:00", "16:00", "17:00", "18:15", "19:15"],
+};
 
 // opções de status de presença (tela Presenças), na ordem em que aparecem no menu do botão
 export const PRESENCA_STATUS = [
@@ -57,4 +66,8 @@ export const NAV_ITEMS = [
 
 export const PAPEL_LABEL = { admin: "Administração", instrutor: "Instrutor(a)", fisio: "Fisioterapeuta" };
 
-export const STORAGE_KEY = "studio_db_v1";
+// versão bumped a cada mudança de formato do db salvo (localStorage) — assim o
+// app descarta dados antigos incompatíveis e recarrega o seed sozinho, sem
+// precisar que cada usuário apague o storage manualmente pelo DevTools. v3:
+// adiciona `presencas` (status oficial da aula, definido na tela Presenças).
+export const STORAGE_KEY = "studio_db_v3";

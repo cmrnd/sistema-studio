@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { C } from "../../theme";
-import { Card, Button, SectionTitle } from "../../components/ui";
-import { DIAS_SEMANA_ABREV, MESES } from "../../constants";
+import { Card, Button, SectionTitle, SegmentedControl } from "../../components/ui";
+import { DIAS_SEMANA_ABREV, MESES, TURNOS, PRESENCA_STATUS } from "../../constants";
 import { pad, toISO, formatDateBR, diasNoMes } from "../../utils/date";
 import { getAulasDoDia } from "../../utils/agenda";
+import { getStatusPrioritarioDoDia } from "../../utils/statusDia";
 import { uid } from "../../utils/id";
 import { OcorrenciaModal } from "./OcorrenciaModal";
 import { AulaTimelineDia } from "./AulaTimelineDia";
@@ -18,6 +19,7 @@ export function AgendaView({ db, setDb }) {
   const [modalAberto, setModalAberto] = useState(false);
   const [itemEditando, setItemEditando] = useState(null);
   const [preSelecionado, setPreSelecionado] = useState(null);
+  const [turno, setTurno] = useState("manha");
 
   const hojeISO = toISO(hoje);
   const totalDias = diasNoMes(ano, mes);
@@ -27,7 +29,7 @@ export function AgendaView({ db, setDb }) {
     const map = {};
     for (let d = 1; d <= totalDias; d++) {
       const iso = `${ano}-${pad(mes + 1)}-${pad(d)}`;
-      map[iso] = getAulasDoDia(db, iso).filter((a) => a.status !== "remanejada");
+      map[iso] = getAulasDoDia(db, iso);
     }
     return map;
   }, [db, ano, mes]);
@@ -41,6 +43,7 @@ export function AgendaView({ db, setDb }) {
 
   const aulasDoDiaSelecionado = contagemPorDia[diaSelecionado] || [];
   const aulasParaOcorrencia = aulasDoDiaSelecionado.filter((a) => a.status === "fixa");
+  const fisios = db.users.filter((u) => u.papel === "fisio");
 
   function salvarOcorrencia(payload) {
     // a chave da exceção sempre começa com a data da aula fixa original,
@@ -48,13 +51,29 @@ export function AgendaView({ db, setDb }) {
     // o registro correto mesmo ao editar uma reposição a partir da data de destino.
     const dataOriginal = payload.key.split("_")[0];
     setDb((prev) => {
-      const exceptions = { ...prev.exceptions, [payload.key]: { tipo: payload.tipo, obs: payload.obs, novaData: payload.novaData, novoHorario: payload.novoHorario } };
+      // uma vez que uma aula vira reposição, essa marca fica pra sempre nessa
+      // exceção — mesmo que depois ela seja desmarcada (aula perdida) — pra
+      // impedir reagendar de novo a partir dela (regra: 1 reposição por aula).
+      const origemReposicao = prev.exceptions[payload.key]?.origemReposicao || payload.tipo === "reposicao";
+      const exceptions = {
+        ...prev.exceptions,
+        [payload.key]: { tipo: payload.tipo, obs: payload.obs, novaData: payload.novaData, novoHorario: payload.novoHorario, fisioterapeutaId: payload.fisioterapeutaId, origemReposicao },
+      };
       const alunos = prev.alunos.map((a) => {
         if (a.id !== payload.alunoId) return a;
-        const historico = [...(a.historicoReposicoes || []), {
-          id: uid("hr"), data: dataOriginal, tipo: payload.tipo, obs: payload.obs,
-          novaData: payload.novaData, novoHorario: payload.novoHorario,
-        }];
+        // trava de unicidade: cada aula original é UMA entidade (identificada pela
+        // mesma exceptionKey), então só pode ter uma linha no histórico. Editar essa
+        // aula de novo — trocar desmarcada⇄reposição, ou só ajustar obs/fisio —
+        // atualiza essa mesma linha em vez de empilhar um novo registro pra ela.
+        const existente = (a.historicoReposicoes || []).find((h) => h.exceptionKey === payload.key);
+        const entrada = {
+          id: existente?.id ?? uid("hr"), exceptionKey: payload.key,
+          data: dataOriginal, horario: payload.horario, tipo: payload.tipo, obs: payload.obs,
+          novaData: payload.novaData, novoHorario: payload.novoHorario, fisioterapeutaId: payload.fisioterapeutaId,
+        };
+        const historico = existente
+          ? a.historicoReposicoes.map((h) => (h.exceptionKey === payload.key ? entrada : h))
+          : [...(a.historicoReposicoes || []), entrada];
         return { ...a, historicoReposicoes: historico };
       });
       return { ...prev, exceptions, alunos };
@@ -67,8 +86,25 @@ export function AgendaView({ db, setDb }) {
   // clique num bloco "fixa" da timeline: abre o modal já com esse aluno/horário
   // selecionados, sem cair no modo de edição (o dropdown continua trocável).
   function abrirNovaOcorrencia(aula) {
-    setPreSelecionado({ alunoId: aula.alunoId, horario: aula.horario });
+    setPreSelecionado({
+      alunoId: aula.alunoId, horario: aula.horario, responsavelFisioPadrao: aula.responsavelFisioPadrao,
+      key: aula.key, presencaStatus: aula.presencaStatus,
+    });
     setModalAberto(true);
+  }
+
+  // exceção administrativa: remove o status de Presença já registrado pra essa
+  // aula, liberando de novo a opção de desmarcar/reagendar (ver regra de negócio
+  // em OcorrenciaModal — presença registrada trava reposição até essa remoção).
+  function limparPresenca(aulaKey) {
+    setDb((prev) => {
+      const presencas = { ...prev.presencas };
+      delete presencas[aulaKey];
+      return { ...prev, presencas };
+    });
+    setModalAberto(false);
+    setItemEditando(null);
+    setPreSelecionado(null);
   }
 
   const celulas = [];
@@ -88,7 +124,9 @@ export function AgendaView({ db, setDb }) {
         <Button variant="secondary" onClick={() => { setMes(hoje.getMonth()); setAno(hoje.getFullYear()); setDiaSelecionado(hojeISO); }}>Hoje</Button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 360px", gap: 16 }} className="ss-grid-agenda">
+      {/* calendário cresce até um teto confortável; a largura extra (ex: com a sidebar
+          recolhida) vai toda para o painel de horários, que é quem se beneficia dela */}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 620px) minmax(300px, 1fr)", gap: 16 }} className="ss-grid-agenda">
         <Card style={{ padding: 14 }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 4, marginBottom: 6 }}>
             {DIAS_SEMANA_ABREV.map((d) => (
@@ -102,41 +140,58 @@ export function AgendaView({ db, setDb }) {
               const aulas = contagemPorDia[iso] || [];
               const isHoje = iso === hojeISO;
               const isSelecionado = iso === diaSelecionado;
-              const temDesmarque = aulas.some((a) => a.status === "desmarcada");
-              const temReposicao = aulas.some((a) => a.status === "reposicao");
+              // a cor da borda é o próprio indicador de status do dia (substitui as
+              // bolinhas): status de maior prioridade entre as aulas do dia, ou o
+              // cinza padrão quando não há nenhum (dia vazio ou só com aulas futuras).
+              const statusDia = getStatusPrioritarioDoDia(aulas);
+              const corBorda = statusDia?.color || C.border;
               return (
                 <button
                   key={idx}
                   onClick={() => setDiaSelecionado(iso)}
+                  title={statusDia?.label}
                   style={{
-                    aspectRatio: "1", borderRadius: 9, border: isSelecionado ? `2px solid ${C.accent}` : isHoje ? `1px solid ${C.sage}` : `1px solid ${C.borderSoft}`,
+                    aspectRatio: "1", borderRadius: 9, border: `${isSelecionado ? 2 : 1.5}px solid ${corBorda}`,
                     background: isSelecionado ? C.accentSoft : "#fff", cursor: "pointer", display: "flex", flexDirection: "column",
-                    alignItems: "center", justifyContent: "center", padding: 2, position: "relative",
+                    alignItems: "center", justifyContent: "center", padding: 2,
                   }}
                 >
                   <span className="ss-mono" style={{ fontSize: 12, fontWeight: isHoje ? 700 : 500, color: C.ink }}>{d}</span>
                   {aulas.length > 0 && (
                     <span className="ss-mono" style={{ fontSize: 9, color: C.inkSoft }}>{aulas.length}</span>
                   )}
-                  {(temDesmarque || temReposicao) && (
-                    <span style={{ position: "absolute", top: 4, right: 4, width: 5, height: 5, borderRadius: "50%", background: temDesmarque ? C.danger : C.accent }} />
-                  )}
                 </button>
               );
             })}
           </div>
+
+          {/* legenda discreta: mesmas cores dos status usados na tela Presenças,
+              reaproveitadas aqui pra manter uma identidade visual única no sistema. */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", marginTop: 12, paddingTop: 10, borderTop: `1px solid ${C.borderSoft}` }}>
+            {[...PRESENCA_STATUS, { id: "pendente", label: "Pendente", color: C.border }].map((s) => (
+              <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <span style={{ width: 7, height: 7, borderRadius: "50%", background: s.color, flexShrink: 0 }} />
+                <span style={{ fontSize: 10.5, color: C.inkSoft }}>{s.label}</span>
+              </div>
+            ))}
+          </div>
         </Card>
 
         <Card>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <h3 className="ss-display" style={{ fontSize: 14.5, fontWeight: 700, margin: 0 }}>{formatDateBR(diaSelecionado)}</h3>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <h3 className="ss-display" style={{ fontSize: 14.5, fontWeight: 700, margin: 0, whiteSpace: "nowrap" }}>{formatDateBR(diaSelecionado)}</h3>
+              <div style={{ width: 190, flexShrink: 0 }}>
+                <SegmentedControl options={TURNOS} value={turno} onChange={setTurno} />
+              </div>
+            </div>
             {aulasParaOcorrencia.length > 0 && (
               <button onClick={() => { setPreSelecionado(null); setModalAberto(true); }} style={{ background: "none", border: "none", color: C.accent, cursor: "pointer", fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 4 }}>
                 <Plus size={13} /> ocorrência
               </button>
             )}
           </div>
-          <AulaTimelineDia aulas={aulasDoDiaSelecionado} onNovaOcorrencia={abrirNovaOcorrencia} onEditar={setItemEditando} />
+          <AulaTimelineDia aulas={aulasDoDiaSelecionado} turno={turno} onNovaOcorrencia={abrirNovaOcorrencia} onEditar={setItemEditando} />
         </Card>
       </div>
 
@@ -145,18 +200,31 @@ export function AgendaView({ db, setDb }) {
           data={itemEditando ? (itemEditando.origemData || diaSelecionado) : diaSelecionado}
           alunosOpcoes={aulasParaOcorrencia}
           initial={itemEditando ? {
+            key: itemEditando.key,
             exceptionKey: itemEditando.exceptionKey,
             alunoId: itemEditando.alunoId,
             alunoNome: itemEditando.alunoNome,
             horario: itemEditando.horarioOriginal,
-            tipo: itemEditando.status === "reposicao" ? "reposicao" : "desmarcada",
+            // a aula original desmarcada carrega novaData quando já gerou uma
+            // reposição — é esse sinal (e não mais um status "remanejada" à parte)
+            // que diz que a exceção por trás dela é do tipo "reposicao".
+            tipo: (itemEditando.status === "reposicao" || itemEditando.novaData) ? "reposicao" : "desmarcada",
             obs: itemEditando.obs || "",
             novaData: itemEditando.novaData || "",
-            novoHorario: itemEditando.status === "reposicao" ? itemEditando.novoHorario : "",
+            novoHorario: (itemEditando.status === "reposicao" || itemEditando.novaData) ? itemEditando.novoHorario : "",
+            fisioterapeutaId: itemEditando.fisioterapeutaId || "",
+            // trava a opção "Reposição" no modal: essa ocorrência já é (ou já foi)
+            // uma reposição, então não pode gerar outra — só resta desmarcar.
+            origemReposicao: !!itemEditando.origemReposicao,
+            // status oficial registrado na tela Presenças (fonte única da verdade) —
+            // "presenca" trava reposição/desmarque, exceto pela exceção administrativa.
+            presencaStatus: itemEditando.presencaStatus || null,
           } : null}
           preSelecionado={preSelecionado}
+          fisios={fisios}
           onClose={() => { setModalAberto(false); setItemEditando(null); setPreSelecionado(null); }}
           onSave={salvarOcorrencia}
+          onLimparPresenca={limparPresenca}
         />
       )}
     </div>

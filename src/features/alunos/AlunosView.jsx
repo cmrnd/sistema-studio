@@ -34,10 +34,18 @@ export function AlunosView({ db, setDb }) {
     setEditando(null);
   }
 
+  const fisios = db.users.filter((u) => u.papel === "fisio");
+
   if (alunoSelecionado) {
     return (
       <>
-        <FichaAluno aluno={alunoSelecionado} contratos={db.contratos} onBack={() => setSelecionadoId(null)} onEdit={() => setEditando(alunoSelecionado)} />
+        <FichaAluno
+          aluno={alunoSelecionado}
+          contratos={db.contratos}
+          fisios={fisios}
+          onBack={() => setSelecionadoId(null)}
+          onEdit={() => setEditando(alunoSelecionado)}
+        />
         {editando && <AlunoForm initial={editando} onClose={() => setEditando(null)} onSave={salvarAluno} />}
       </>
     );
@@ -47,14 +55,14 @@ export function AlunosView({ db, setDb }) {
     <div className="ss-fade">
       <SectionTitle subtitle="Histórico completo, cadastro e status de todos os alunos do studio.">Alunos</SectionTitle>
 
-      <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={{ position: "relative", flex: 1, minWidth: 200 }}>
+      <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center", justifyContent: "center" }}>
+        <div style={{ position: "relative", flex: "1 1 260px", minWidth: 200, maxWidth: 360 }}>
           <Search size={14} color={C.inkSoft} style={{ position: "absolute", left: 11, top: 11 }} />
           <input className="ss-input" style={{ ...inputStyle, paddingLeft: 32 }} placeholder="Buscar aluno..." value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
-        <div style={{ display: "flex", gap: 4, background: C.borderSoft, borderRadius: 9, padding: 3 }}>
+        <div style={{ display: "flex", gap: 4, background: C.borderSoft, borderRadius: 9, padding: 3, flexShrink: 0 }}>
           {[["todos", "Todos"], ["ativo", "Ativos"], ["inativo", "Inativos"]].map(([v, l]) => (
-            <button key={v} onClick={() => setFiltro(v)} style={{ padding: "6px 12px", borderRadius: 7, border: "none", cursor: "pointer", fontSize: 12.5, fontWeight: 600, background: filtro === v ? "#fff" : "transparent", color: filtro === v ? C.ink : C.inkSoft }}>{l}</button>
+            <button key={v} onClick={() => setFiltro(v)} style={{ padding: "6px 12px", borderRadius: 7, border: "none", cursor: "pointer", fontSize: 12.5, fontWeight: 600, whiteSpace: "nowrap", background: filtro === v ? "#fff" : "transparent", color: filtro === v ? C.ink : C.inkSoft }}>{l}</button>
           ))}
         </div>
         <Button icon={UserPlus} onClick={() => setFormAberto(true)}>Novo aluno</Button>

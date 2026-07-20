@@ -1,15 +1,14 @@
-import { pad, toISO } from "../utils/date";
+import { pad } from "../utils/date";
 
-// dados de exemplo carregados quando não há nada salvo ainda
+// dados de exemplo carregados quando não há nada salvo ainda — só alunos e
+// horários fixos, pra testar a Agenda sem nenhum desmarque/reposição/contrato/
+// pagamento fake já pré-carregado.
 export function buildSeed() {
   const hoje = new Date();
   const mm = pad(hoje.getMonth() + 1);
   const dd = pad(hoje.getDate());
   const dow = hoje.getDay();
   const dowAlt = (dow + 2) % 7;
-  const anoAtual = hoje.getFullYear();
-  const mesAtual = hoje.getMonth() + 1;
-  const hojeISO = toISO(hoje);
 
   const alunos = [
     {
@@ -31,9 +30,7 @@ export function buildSeed() {
         { id: "af2", diaSemana: dow, horario: "09:00", duracao: 50 },
         { id: "af3", diaSemana: dowAlt, horario: "09:00", duracao: 50 },
       ],
-      historicoReposicoes: [
-        { id: "hr1", data: "2026-05-04", tipo: "desmarcada", obs: "Viagem de trabalho" },
-      ],
+      historicoReposicoes: [],
     },
     {
       id: "al_003", nome: "Marina Costa Ribeiro", dataNascimento: "1978-09-30",
@@ -64,26 +61,14 @@ export function buildSeed() {
     },
   ];
 
-  const contratos = [
-    { id: "ct_001", alunoId: "al_001", planoNome: "Plano Mensal - 2x semana", valorMensal: 420, dataInicio: "2024-03-10", dataFim: null, status: "ativo" },
-    { id: "ct_002", alunoId: "al_002", planoNome: "Plano Mensal - 2x semana", valorMensal: 420, dataInicio: "2023-07-22", dataFim: null, status: "ativo" },
-    { id: "ct_003", alunoId: "al_003", planoNome: "Plano Fisioterapia - 1x semana", valorMensal: 280, dataInicio: "2022-01-15", dataFim: null, status: "ativo" },
-    { id: "ct_004", alunoId: "al_004", planoNome: "Plano Mensal - 1x semana", valorMensal: 240, dataInicio: "2024-09-02", dataFim: "2026-04-30", status: "inativo" },
-    { id: "ct_005", alunoId: "al_005", planoNome: "Plano Mensal - 1x semana", valorMensal: 260, dataInicio: "2023-11-30", dataFim: null, status: "ativo" },
-  ];
-
-  const pagamentos = [
-    { id: "pg_001", alunoId: "al_001", mes: mesAtual, ano: anoAtual, valor: 420, status: "pago", formaPagamento: "Pix", dataPagamento: hojeISO },
-    { id: "pg_002", alunoId: "al_002", mes: mesAtual, ano: anoAtual, valor: 420, status: "pendente", formaPagamento: "", dataPagamento: null },
-    { id: "pg_003", alunoId: "al_003", mes: mesAtual, ano: anoAtual, valor: 280, status: "pago", formaPagamento: "Cartão", dataPagamento: hojeISO },
-    { id: "pg_005", alunoId: "al_005", mes: mesAtual, ano: anoAtual, valor: 260, status: "pendente", formaPagamento: "", dataPagamento: null },
-  ];
-
   const users = [
     { id: "admin", nome: "Administração", papel: "admin", senha: "1234" },
     { id: "thais", nome: "Thais", papel: "fisio", senha: "1234" },
     { id: "juliana", nome: "Juliana", papel: "fisio", senha: "1234" },
   ];
 
-  return { users, alunos, contratos, pagamentos, exceptions: {} };
+  // `presencas`: status oficial de cada aula (presença/falta/desmarcou/...),
+  // registrado exclusivamente pela tela Presenças — fonte única da verdade
+  // consumida pela Agenda e por qualquer outra tela que precise desse status.
+  return { users, alunos, contratos: [], pagamentos: [], exceptions: {}, presencas: {} };
 }

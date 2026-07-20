@@ -20,7 +20,16 @@ function parseExceptionKey(key) {
   return { data, alunoId, horario };
 }
 
-// monta a lista de aulas de um dia: aulas fixas + desmarques + reposições que caem nessa data
+// nome do fisioterapeuta responsável por uma exceção (desmarque/reposição), a partir
+// do id gravado nela; usado só para exibição — o cálculo de pagamento vem depois.
+function nomeFisio(db, fisioterapeutaId) {
+  return db.users.find((u) => u.id === fisioterapeutaId)?.nome;
+}
+
+// monta a lista de aulas de um dia: aulas fixas + desmarques + reposições que caem
+// nessa data. `presencaStatus` vem de `db.presencas` (chave = `item.key`) — status
+// oficial da aula, registrado só pela tela Presenças (fonte única da verdade); aqui
+// só é consumido/exibido, nunca inferido ou recalculado.
 export function getAulasDoDia(db, dateISO) {
   const dow = parseISO(dateISO).getDay();
   const itens = [];
@@ -28,13 +37,25 @@ export function getAulasDoDia(db, dateISO) {
     (a.aulasFixas || []).filter((af) => af.diaSemana === dow).forEach((af) => {
       const key = `${dateISO}_${a.id}_${af.horario}`;
       const exc = db.exceptions[key];
-      const base = { key, exceptionKey: key, alunoId: a.id, alunoNome: a.nome, horario: af.horario, horarioOriginal: af.horario, modalidade: a.modalidade, instrutor: a.instrutor };
-      if (exc && exc.tipo === "desmarcada") {
-        itens.push({ ...base, status: "desmarcada", obs: exc.obs });
-      } else if (exc && exc.tipo === "reposicao") {
-        itens.push({ ...base, status: "remanejada", obs: exc.obs, novaData: exc.novaData, novoHorario: exc.novoHorario });
+      const base = {
+        key, exceptionKey: key, alunoId: a.id, alunoNome: a.nome, horario: af.horario, horarioOriginal: af.horario,
+        modalidade: a.modalidade, instrutor: a.instrutor, responsavelFisioPadrao: a.responsavelFisio,
+      };
+      if (exc && (exc.tipo === "desmarcada" || exc.tipo === "reposicao")) {
+        // a aula original continua aparecendo na própria data como "desmarcada" —
+        // mesmo quando virou uma reposição (exc.tipo === "reposicao") — porque um
+        // horário fixo desmarcado não pode sumir da Agenda, só passa a mostrar pra
+        // onde foi remarcada (novaData/novoHorario). O bloco de destino (abaixo)
+        // é quem aparece como "reposicao" no dia pra onde a aula foi.
+        itens.push({
+          ...base, status: "desmarcada", obs: exc.obs, fisioterapeutaId: exc.fisioterapeutaId,
+          fisioterapeutaNome: nomeFisio(db, exc.fisioterapeutaId), origemReposicao: exc.origemReposicao,
+          novaData: exc.tipo === "reposicao" ? exc.novaData : undefined,
+          novoHorario: exc.tipo === "reposicao" ? exc.novoHorario : undefined,
+          presencaStatus: db.presencas?.[key] || null,
+        });
       } else {
-        itens.push({ ...base, status: "fixa" });
+        itens.push({ ...base, status: "fixa", presencaStatus: db.presencas?.[key] || null });
       }
     });
   });
@@ -43,10 +64,13 @@ export function getAulasDoDia(db, dateISO) {
       const { data: origData, alunoId, horario: horarioOriginal } = parseExceptionKey(key);
       const aluno = db.alunos.find((a) => a.id === alunoId);
       if (aluno) {
+        const chaveReposicao = key + "_rep";
         itens.push({
-          key: key + "_rep", exceptionKey: key, alunoId, alunoNome: aluno.nome,
+          key: chaveReposicao, exceptionKey: key, alunoId, alunoNome: aluno.nome,
           horario: exc.novoHorario || "—", horarioOriginal, modalidade: aluno.modalidade, instrutor: aluno.instrutor,
-          status: "reposicao", origemData: origData, obs: exc.obs, novaData: dateISO, novoHorario: exc.novoHorario,
+          responsavelFisioPadrao: aluno.responsavelFisio, status: "reposicao", origemData: origData, obs: exc.obs,
+          novaData: dateISO, novoHorario: exc.novoHorario, fisioterapeutaId: exc.fisioterapeutaId, fisioterapeutaNome: nomeFisio(db, exc.fisioterapeutaId),
+          origemReposicao: exc.origemReposicao, presencaStatus: db.presencas?.[chaveReposicao] || null,
         });
       }
     }

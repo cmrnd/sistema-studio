@@ -6,21 +6,22 @@ import { PRESENCA_STATUS } from "../../constants";
 
 const MENU_WIDTH = 210;
 
-// botão único que abre um menu com as opções de status de presença; ao escolher
-// uma opção o menu fecha e o próprio botão passa a exibir a cor/label escolhida.
-// Usado na tela Presenças — mantém a interface com um clique em vez de vários
-// botões de status lado a lado.
+// botão único que abre um menu com as opções passadas em `options` (cada uma com
+// id/label/color/bg); ao escolher, o menu fecha e o próprio botão passa a exibir
+// a cor/label escolhida. Sem `options`, usa PRESENCA_STATUS (uso original, na tela
+// Presenças) — também reaproveitado na ficha do aluno para Status/Profissional do
+// histórico. Mantém a interface com um clique em vez de vários botões lado a lado.
 //
 // O menu é renderizado num portal (position: fixed, calculado via
 // getBoundingClientRect) em vez de posicionado dentro da própria linha: assim
 // ele nunca fica cortado pelo scroll da lista nem escondido atrás das linhas
 // seguintes quando há muitas aulas.
-export function StatusPresencaSelect({ value, onChange }) {
+export function StatusPresencaSelect({ value, onChange, options = PRESENCA_STATUS, placeholder = "Status" }) {
   const [aberto, setAberto] = useState(false);
   const [pos, setPos] = useState(null);
   const btnRef = useRef(null);
   const menuRef = useRef(null);
-  const atual = PRESENCA_STATUS.find((s) => s.id === value);
+  const atual = options.find((s) => s.id === value);
 
   function abrir() {
     const r = btnRef.current.getBoundingClientRect();
@@ -61,7 +62,7 @@ export function StatusPresencaSelect({ value, onChange }) {
         }}
       >
         <span style={{ width: 7, height: 7, borderRadius: "50%", background: atual ? atual.color : C.border, flexShrink: 0 }} />
-        <span style={{ flex: 1, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis" }}>{atual ? atual.label : "Status"}</span>
+        <span style={{ flex: 1, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis" }}>{atual ? atual.label : placeholder}</span>
         <ChevronDown size={13} style={{ flexShrink: 0 }} />
       </button>
 
@@ -75,7 +76,7 @@ export function StatusPresencaSelect({ value, onChange }) {
             boxShadow: "0 8px 20px rgba(0,0,0,0.12)", padding: 4,
           }}
         >
-          {PRESENCA_STATUS.map((s) => (
+          {options.map((s) => (
             <button
               key={s.id}
               type="button"

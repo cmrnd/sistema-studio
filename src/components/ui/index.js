@@ -9,3 +9,4 @@ export { EmptyState } from "./EmptyState";
 export { SectionTitle } from "./SectionTitle";
 export { SegmentedControl } from "./SegmentedControl";
 export { StatusPresencaSelect } from "./StatusPresencaSelect";
+export { PresencaStatusBadge } from "./PresencaStatusBadge";

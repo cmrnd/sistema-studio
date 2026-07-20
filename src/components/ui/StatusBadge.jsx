@@ -5,7 +5,6 @@ export function StatusBadge({ status }) {
   const map = {
     fixa: { tone: "sage", label: "Aula fixa" },
     desmarcada: { tone: "danger", label: "Desmarcada" },
-    remanejada: { tone: "neutral", label: "Remanejada" },
     reposicao: { tone: "accent", label: "Reposição" },
     ativo: { tone: "success", label: "Ativo" },
     inativo: { tone: "neutral", label: "Inativo" },
