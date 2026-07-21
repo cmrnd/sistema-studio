@@ -7,20 +7,42 @@ const LARGURA_EXPANDIDA = 218;
 const LARGURA_RECOLHIDA = 64;
 
 // menu lateral: navegação entre telas (filtrada por papel do usuário) + sair.
-// pode ser recolhido para um trilho só de ícones, liberando espaço pro conteúdo
-// principal (ex: painel de horários da Agenda) — a largura anima via transition
-// e o <main> ganha o espaço automaticamente por ser flex:1 no layout do App.
-export function Sidebar({ loggedUser, view, setView, onLogout, collapsed, onToggleCollapsed }) {
+// no desktop pode ser recolhido para um trilho só de ícones, liberando espaço
+// pro conteúdo principal — a largura anima via transition e o <main> ganha o
+// espaço automaticamente por ser flex:1 no layout do App. No mobile (ver
+// @media em GlobalStyle.jsx) vira uma gaveta escondida por padrão
+// (`position:fixed` + translateX), aberta pelo botão ☰ do App.jsx
+// (`mobileAberto`) e fechada pelo backdrop ou ao navegar (`onFecharMobile`).
+export function Sidebar({ loggedUser, view, setView, onLogout, collapsed, onToggleCollapsed, mobileAberto, onFecharMobile }) {
   const items = NAV_ITEMS.filter((i) => i.roles.includes(loggedUser.papel));
+
+  function irPara(id) {
+    setView(id);
+    onFecharMobile?.();
+  }
+
   return (
-    <div
-      className="ss-body"
-      style={{
-        width: collapsed ? LARGURA_RECOLHIDA : LARGURA_EXPANDIDA, background: C.sidebar, color: C.sidebarText,
-        display: "flex", flexDirection: "column", flexShrink: 0, overflow: "hidden", transition: "width 0.2s ease",
-      }}
-    >
-      <div style={{ padding: collapsed ? "14px 0 0" : "14px 12px 0", display: "flex", justifyContent: collapsed ? "center" : "flex-end" }}>
+    <>
+      {/* backdrop: só existe (no DOM) enquanto a gaveta está aberta — e só fica
+          visível no mobile (a classe força display:block só dentro da media
+          query em GlobalStyle.jsx; no desktop `mobileAberto` nunca chega a
+          ficar true, já que o botão ☰ que o liga também só existe no mobile).
+          Clicar fora da gaveta fecha o menu. */}
+      {mobileAberto && (
+        <div
+          className="ss-sidebar-backdrop"
+          onClick={onFecharMobile}
+          style={{ display: "none", position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 59 }}
+        />
+      )}
+      <div
+        className={`ss-body ss-sidebar${mobileAberto ? " ss-sidebar-aberta" : ""}`}
+        style={{
+          width: collapsed ? LARGURA_RECOLHIDA : LARGURA_EXPANDIDA, background: C.sidebar, color: C.sidebarText,
+          display: "flex", flexDirection: "column", flexShrink: 0, overflow: "hidden", transition: "width 0.2s ease",
+        }}
+      >
+      <div className="ss-sidebar-collapse-btn" style={{ padding: collapsed ? "14px 0 0" : "14px 12px 0", display: "flex", justifyContent: collapsed ? "center" : "flex-end" }}>
         <button
           onClick={onToggleCollapsed}
           title={collapsed ? "Expandir menu" : "Recolher menu"}
@@ -41,7 +63,7 @@ export function Sidebar({ loggedUser, view, setView, onLogout, collapsed, onTogg
           return (
             <button
               key={item.id}
-              onClick={() => setView(item.id)}
+              onClick={() => irPara(item.id)}
               title={collapsed ? item.label : undefined}
               style={{
                 display: "flex", alignItems: "center", gap: collapsed ? 0 : 10, width: "100%", padding: collapsed ? "10px 0" : "10px 12px",
@@ -80,6 +102,7 @@ export function Sidebar({ loggedUser, view, setView, onLogout, collapsed, onTogg
           <LogOut size={14} /> {!collapsed && "Sair"}
         </button>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

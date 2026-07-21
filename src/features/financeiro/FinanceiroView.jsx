@@ -102,56 +102,61 @@ export function FinanceiroView({ db, setDb }) {
           </div>
 
           <Card style={{ padding: 0, overflow: "hidden", marginBottom: 16 }}>
-            <div style={{ display: "flex", padding: "10px 16px", borderBottom: `1px solid ${C.borderSoft}`, fontSize: 11.5, fontWeight: 700, color: C.inkSoft }}>
-              <div style={{ flex: 1 }}>ALUNO</div>
-              <div style={{ width: 110 }}>VALOR</div>
-              <div style={{ width: 130 }}>STATUS</div>
-              <div style={{ width: 140 }}>FORMA / DATA</div>
-            </div>
             {linhas.length === 0 ? (
               <div style={{ padding: 20 }}><EmptyState icon={DollarSign} text="Nenhum contrato ativo para cobrar." /></div>
             ) : (
-              linhas.map((l, idx) => {
-                const valorAtual = l.pagamento?.valor ?? l.contrato.valorMensal;
-                const statusAtual = l.pagamento?.status || "pendente";
-                return (
-                  <div key={l.contrato.id} style={{ display: "flex", alignItems: "center", padding: "10px 16px", borderBottom: idx < linhas.length - 1 ? `1px solid ${C.borderSoft}` : "none" }}>
-                    <div style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{l.aluno?.nome || "—"}</div>
-                    <div style={{ width: 110 }}>
-                      <input
-                        type="number" className="ss-mono"
-                        style={{ ...inputStyle, padding: "5px 8px", fontSize: 12.5, width: 90 }}
-                        value={valorAtual}
-                        onChange={(e) => atualizarPagamento(l.aluno.id, l.contrato.valorMensal, { valor: Number(e.target.value) })}
-                      />
-                    </div>
-                    <div style={{ width: 130 }}>
-                      <select
-                        style={{ ...inputStyle, padding: "5px 8px", fontSize: 12.5, width: 110 }}
-                        value={statusAtual}
-                        onChange={(e) => atualizarPagamento(l.aluno.id, l.contrato.valorMensal, { status: e.target.value, dataPagamento: e.target.value === "pago" ? toISO(new Date()) : null })}
-                      >
-                        <option value="pendente">Pendente</option>
-                        <option value="pago">Pago</option>
-                      </select>
-                    </div>
-                    <div style={{ width: 140 }}>
-                      <input
-                        placeholder="Pix, cartão..."
-                        style={{ ...inputStyle, padding: "5px 8px", fontSize: 12 }}
-                        value={l.pagamento?.formaPagamento || ""}
-                        onChange={(e) => atualizarPagamento(l.aluno.id, l.contrato.valorMensal, { formaPagamento: e.target.value })}
-                      />
-                    </div>
+              // colunas de largura fixa (valor/status/forma) não cabem numa tela de
+              // celular ao lado do nome do aluno — em vez de espremer ou cortar,
+              // rola de lado (mesmo padrão já usado no histórico da Ficha do Aluno).
+              <div style={{ overflowX: "auto" }}>
+                <div style={{ minWidth: 640 }}>
+                  <div style={{ display: "flex", padding: "10px 16px", borderBottom: `1px solid ${C.borderSoft}`, fontSize: 11.5, fontWeight: 700, color: C.inkSoft }}>
+                    <div style={{ flex: 1 }}>ALUNO</div>
+                    <div style={{ width: 110 }}>VALOR</div>
+                    <div style={{ width: 130 }}>STATUS</div>
+                    <div style={{ width: 140 }}>FORMA / DATA</div>
                   </div>
-                );
-              })
-            )}
-            {linhas.length > 0 && (
-              <div style={{ display: "flex", padding: "12px 16px", background: C.bg, gap: 24 }}>
-                <div><span style={{ fontSize: 11.5, color: C.inkSoft }}>Recebido: </span><span className="ss-mono" style={{ fontWeight: 700, color: C.success }}>{formatMoney(totalPago)}</span></div>
-                <div><span style={{ fontSize: 11.5, color: C.inkSoft }}>Pendente: </span><span className="ss-mono" style={{ fontWeight: 700, color: C.accent }}>{formatMoney(totalPendente)}</span></div>
-                <div><span style={{ fontSize: 11.5, color: C.inkSoft }}>Total do mês: </span><span className="ss-mono" style={{ fontWeight: 700 }}>{formatMoney(totalPago + totalPendente)}</span></div>
+                  {linhas.map((l, idx) => {
+                    const valorAtual = l.pagamento?.valor ?? l.contrato.valorMensal;
+                    const statusAtual = l.pagamento?.status || "pendente";
+                    return (
+                      <div key={l.contrato.id} style={{ display: "flex", alignItems: "center", padding: "10px 16px", borderBottom: idx < linhas.length - 1 ? `1px solid ${C.borderSoft}` : "none" }}>
+                        <div style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{l.aluno?.nome || "—"}</div>
+                        <div style={{ width: 110 }}>
+                          <input
+                            type="number" className="ss-mono"
+                            style={{ ...inputStyle, padding: "5px 8px", fontSize: 12.5, width: 90 }}
+                            value={valorAtual}
+                            onChange={(e) => atualizarPagamento(l.aluno.id, l.contrato.valorMensal, { valor: Number(e.target.value) })}
+                          />
+                        </div>
+                        <div style={{ width: 130 }}>
+                          <select
+                            style={{ ...inputStyle, padding: "5px 8px", fontSize: 12.5, width: 110 }}
+                            value={statusAtual}
+                            onChange={(e) => atualizarPagamento(l.aluno.id, l.contrato.valorMensal, { status: e.target.value, dataPagamento: e.target.value === "pago" ? toISO(new Date()) : null })}
+                          >
+                            <option value="pendente">Pendente</option>
+                            <option value="pago">Pago</option>
+                          </select>
+                        </div>
+                        <div style={{ width: 140 }}>
+                          <input
+                            placeholder="Pix, cartão..."
+                            style={{ ...inputStyle, padding: "5px 8px", fontSize: 12 }}
+                            value={l.pagamento?.formaPagamento || ""}
+                            onChange={(e) => atualizarPagamento(l.aluno.id, l.contrato.valorMensal, { formaPagamento: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div style={{ display: "flex", padding: "12px 16px", background: C.bg, gap: 24 }}>
+                    <div><span style={{ fontSize: 11.5, color: C.inkSoft }}>Recebido: </span><span className="ss-mono" style={{ fontWeight: 700, color: C.success }}>{formatMoney(totalPago)}</span></div>
+                    <div><span style={{ fontSize: 11.5, color: C.inkSoft }}>Pendente: </span><span className="ss-mono" style={{ fontWeight: 700, color: C.accent }}>{formatMoney(totalPendente)}</span></div>
+                    <div><span style={{ fontSize: 11.5, color: C.inkSoft }}>Total do mês: </span><span className="ss-mono" style={{ fontWeight: 700 }}>{formatMoney(totalPago + totalPendente)}</span></div>
+                  </div>
+                </div>
               </div>
             )}
           </Card>
@@ -177,8 +182,10 @@ export function FinanceiroView({ db, setDb }) {
       {/* ======= ABA RESUMO ======= */}
       {aba === "resumo" && (
         <>
-          {/* 4 cards de métricas */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 24 }}>
+          {/* 4 cards de métricas — auto-fit/minmax reflui sozinho conforme o espaço
+              disponível, sem precisar de breakpoint (mesmo padrão já usado no card
+              "Resumo" da Ficha do Aluno). */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginBottom: 24 }}>
             <Card style={{ padding: "16px 18px" }}>
               <div style={{ fontSize: 11.5, fontWeight: 700, color: C.inkSoft, marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.4 }}>Contas a vencer</div>
               <div className="ss-mono" style={{ fontSize: 22, fontWeight: 700, color: contasAVencer > 0 ? C.accent : C.ink }}>{formatMoney(contasAVencer)}</div>

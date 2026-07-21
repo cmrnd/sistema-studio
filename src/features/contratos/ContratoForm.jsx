@@ -43,7 +43,7 @@ export function ContratoForm({ alunos, onClose, onSave }) {
             </select>
           </Field>
           <Field label="Nome do plano"><input className="ss-input" style={inputStyle} value={planoNome} onChange={(e) => setPlanoNome(e.target.value)} /></Field>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0 10px" }}>
+          <div className="ss-grid-3" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0 10px" }}>
             <Field label="Valor mensal (R$)"><input type="number" className="ss-input" style={inputStyle} value={valorMensal} onChange={(e) => setValorMensal(e.target.value)} /></Field>
             <Field label="Início"><input type="date" className="ss-input" style={inputStyle} value={dataInicio} onChange={(e) => setDataInicio(e.target.value)} /></Field>
             <Field label="Fim (opcional)"><input type="date" className="ss-input" style={inputStyle} value={dataFim} onChange={(e) => setDataFim(e.target.value)} /></Field>

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, Edit2, Cake, Phone, Mail, MapPin, ClipboardList, FileText } from "lucide-react";
+import { ArrowLeft, Edit2, Cake, Phone, Mail, MapPin, Briefcase, IdCard, ClipboardList, FileText } from "lucide-react";
 import { C } from "../../theme";
 import { Card, Badge, StatusBadge, EmptyState, Button, Indicador } from "../../components/ui";
+import { ANAMNESE_PERGUNTAS } from "../../constants";
 import { getIdade, formatDateBR, diaSemanaLabel } from "../../utils/date";
 import { formatMoney } from "../../utils/format";
 import { contarAulasRealizadas } from "../../utils/agenda";
@@ -20,6 +21,7 @@ export function FichaAluno({ aluno, contratos, fisios = [], db, onBack, onEdit }
   const historicoOrdenado = [...(aluno.historicoReposicoes || [])].sort((a, b) => a.data.localeCompare(b.data));
   const relatorio = getRelatorioPlano(aluno, contrato);
   const aulasRealizadas = useMemo(() => contarAulasRealizadas(db, aluno.id), [db, aluno.id]);
+  const temAnamnese = Object.values(aluno.anamnese || {}).some(Boolean);
   return (
     <div className="ss-fade">
       <button onClick={onBack} style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", color: C.inkSoft, fontSize: 13, cursor: "pointer", marginBottom: 14, padding: 0 }}>
@@ -55,7 +57,11 @@ export function FichaAluno({ aluno, contratos, fisios = [], db, onBack, onEdit }
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}><Cake size={14} color={C.inkSoft} /> {formatDateBR(aluno.dataNascimento)} {idade != null && `(${idade} anos)`}</div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}><Phone size={14} color={C.inkSoft} /> {aluno.telefone || "—"}</div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}><Mail size={14} color={C.inkSoft} /> {aluno.email || "—"}</div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}><MapPin size={14} color={C.inkSoft} /> {aluno.endereco || "—"}</div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <MapPin size={14} color={C.inkSoft} /> {aluno.endereco || "—"}{aluno.cep && ` · CEP ${aluno.cep}`}
+            </div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}><IdCard size={14} color={C.inkSoft} /> {aluno.cpf || "—"}</div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}><Briefcase size={14} color={C.inkSoft} /> {aluno.profissao || "—"}</div>
             <div className="ss-mono" style={{ fontSize: 11.5, color: C.inkSoft, marginTop: 4 }}>matrícula desde {formatDateBR(aluno.dataMatricula)}</div>
             {contrato && <div className="ss-mono" style={{ fontSize: 11.5, color: C.inkSoft }}>plano: {contrato.planoNome} · {formatMoney(contrato.valorMensal)}</div>}
           </div>
@@ -75,6 +81,22 @@ export function FichaAluno({ aluno, contratos, fisios = [], db, onBack, onEdit }
                 </div>
               ))}
             </div>
+          )}
+        </Card>
+
+        <Card style={{ gridColumn: "1 / -1" }}>
+          <h3 className="ss-display" style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Anamnese</h3>
+          {temAnamnese ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
+              {ANAMNESE_PERGUNTAS.map((p) => (
+                <div key={p.campo}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: C.inkSoft, textTransform: "uppercase", letterSpacing: 0.3 }}>{p.label}</div>
+                  <div style={{ fontSize: 13, color: C.ink, marginTop: 3 }}>{aluno.anamnese?.[p.campo] || "—"}</div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState text="Anamnese não preenchida." />
           )}
         </Card>
 

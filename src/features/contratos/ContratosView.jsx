@@ -49,23 +49,31 @@ export function ContratosView({ db, setDb }) {
         {contratosFiltrados.length === 0 ? (
           <div style={{ padding: 20 }}><EmptyState icon={FileText} text="Nenhum contrato encontrado." /></div>
         ) : (
-          contratosFiltrados.map((c, idx) => {
-            const aluno = db.alunos.find((a) => a.id === c.alunoId);
-            return (
-              <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderBottom: idx < contratosFiltrados.length - 1 ? `1px solid ${C.borderSoft}` : "none" }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>{aluno?.nome || "Aluno removido"}</div>
-                  <div style={{ fontSize: 11.5, color: C.inkSoft }}>{c.planoNome}</div>
-                </div>
-                <div className="ss-mono" style={{ fontSize: 12.5, fontWeight: 600, width: 90, textAlign: "right" }}>{formatMoney(c.valorMensal)}</div>
-                <div className="ss-mono" style={{ fontSize: 11, color: C.inkSoft, width: 150 }}>{formatDateBR(c.dataInicio)} — {c.dataFim ? formatDateBR(c.dataFim) : "indeterm."}</div>
-                <StatusBadge status={c.status} />
-                <button onClick={() => alternarStatus(c.id)} style={{ background: "none", border: `1px solid ${C.border}`, borderRadius: 7, padding: "5px 10px", fontSize: 11.5, cursor: "pointer", color: C.inkSoft }}>
-                  {c.status === "ativo" ? "Inativar" : "Reativar"}
-                </button>
-              </div>
-            );
-          })
+          // colunas de largura fixa (valor/data/status/ação) não cabem numa tela de
+          // celular ao lado do nome do aluno — em vez de cortar (overflow:hidden
+          // do Card acima escondia esse conteúdo), rola de lado (mesmo padrão do
+          // histórico da Ficha do Aluno).
+          <div style={{ overflowX: "auto" }}>
+            <div style={{ minWidth: 640 }}>
+              {contratosFiltrados.map((c, idx) => {
+                const aluno = db.alunos.find((a) => a.id === c.alunoId);
+                return (
+                  <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderBottom: idx < contratosFiltrados.length - 1 ? `1px solid ${C.borderSoft}` : "none" }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 600 }}>{aluno?.nome || "Aluno removido"}</div>
+                      <div style={{ fontSize: 11.5, color: C.inkSoft }}>{c.planoNome}</div>
+                    </div>
+                    <div className="ss-mono" style={{ fontSize: 12.5, fontWeight: 600, width: 90, textAlign: "right" }}>{formatMoney(c.valorMensal)}</div>
+                    <div className="ss-mono" style={{ fontSize: 11, color: C.inkSoft, width: 150 }}>{formatDateBR(c.dataInicio)} — {c.dataFim ? formatDateBR(c.dataFim) : "indeterm."}</div>
+                    <StatusBadge status={c.status} />
+                    <button onClick={() => alternarStatus(c.id)} style={{ background: "none", border: `1px solid ${C.border}`, borderRadius: 7, padding: "5px 10px", fontSize: 11.5, cursor: "pointer", color: C.inkSoft }}>
+                      {c.status === "ativo" ? "Inativar" : "Reativar"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         )}
       </Card>
 

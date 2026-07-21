@@ -62,7 +62,10 @@ function BlocoAula({ a, onNovaOcorrencia, onEditar, onIniciarArraste, onFinaliza
         onIniciarArraste(a);
       }}
       onDragEnd={() => onFinalizarArraste()}
-      style={{ minWidth: 0, padding: "7px 9px", borderRadius: 8, background: C.bg, borderLeft: `3px solid ${cor}`, cursor: podeArrastar ? "grab" : "pointer" }}
+      // `flex: "0 0 150px"` só tem efeito quando o pai vira `display:flex` no
+      // mobile (ver .ss-aulas-horario em GlobalStyle.jsx) — enquanto o pai é
+      // grid (desktop), essa propriedade é ignorada.
+      style={{ minWidth: 0, flex: "0 0 150px", padding: "7px 9px", borderRadius: 8, background: C.bg, borderLeft: `3px solid ${cor}`, cursor: podeArrastar ? "grab" : "pointer" }}
     >
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 4 }}>
         <div style={{ minWidth: 0 }}>
@@ -163,7 +166,9 @@ export function AulaTimelineDia({ aulas, turno, onNovaOcorrencia, onEditar, onMo
               {aulasDoHorario.length > 0 ? (
                 // um único agrupamento por horário: N aulas = N colunas na mesma linha,
                 // que encolhem para caber (minmax(0,1fr)) em vez de quebrar como lista.
-                <div style={{ flex: 1, minWidth: 0, display: "grid", gridTemplateColumns: `repeat(${aulasDoHorario.length}, minmax(0, 1fr))`, gap: 6 }}>
+                // No mobile (.ss-aulas-horario, ver GlobalStyle.jsx) vira uma lista
+                // rolável em vez de espremer as colunas indefinidamente.
+                <div className="ss-aulas-horario" style={{ flex: 1, minWidth: 0, display: "grid", gridTemplateColumns: `repeat(${aulasDoHorario.length}, minmax(0, 1fr))`, gap: 6 }}>
                   {aulasDoHorario.map((a) => (
                     <BlocoAula
                       key={a.key} a={a} onNovaOcorrencia={onNovaOcorrencia} onEditar={onEditar}

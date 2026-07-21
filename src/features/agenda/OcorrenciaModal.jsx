@@ -296,7 +296,7 @@ export function OcorrenciaModal({ data, aulasFixasDoDia, initial, preSelecionado
             </div>
           )}
           {tipo === "reposicao" && (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 14px" }}>
+            <div className="ss-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 14px" }}>
               <Field label="Nova data">
                 <input type="date" className="ss-input" style={inputStyle} value={novaData} disabled={!isAvulsa && bloqueiaPorOrigemReposicao} onChange={(e) => setNovaData(e.target.value)} />
               </Field>

@@ -8,6 +8,24 @@ export const MESES = [
 ];
 export const MODALIDADES = ["Pilates Aparelhos"];
 
+// perguntas do formulário de anamnese (pré-cadastro do aluno) — única fonte da
+// redação exata, reaproveitada tanto no cadastro (AlunoForm) quanto na consulta
+// (FichaAluno), pra nunca duplicar (e arriscar divergir) o texto. `tipo` é só um
+// hint de widget pro formulário (toggle Sim/Não, número 0-10, texto de uma
+// linha ou textarea) — não afeta a pergunta em si.
+export const ANAMNESE_PERGUNTAS = [
+  { campo: "jaPraticouPilates", label: "Você já praticou Pilates antes?", tipo: "toggle" },
+  { campo: "regiaoDor", label: "Em qual região do corpo você sente dor?", tipo: "texto" },
+  { campo: "intensidadeDor", label: "Qual a intensidade da dor, de 0 a 10?", tipo: "numero" },
+  { campo: "tempoDor", label: "Há quanto tempo essa dor começou?", tipo: "texto" },
+  { campo: "pioraDor", label: "O que piora a dor?", tipo: "texto" },
+  { campo: "melhoraDor", label: "O que ajuda a melhorar a dor?", tipo: "texto" },
+  { campo: "condicaoSaude", label: "Você possui alguma condição de saúde que devemos considerar para o seu atendimento?", tipo: "textarea" },
+  { campo: "restricaoMedica", label: "Há alguma restrição médica ou condição importante que não apareceu nas perguntas acima?", tipo: "textarea" },
+  { campo: "objetivoPilates", label: "Qual é o seu principal objetivo com o Pilates?", tipo: "textarea" },
+  { campo: "comoConheceuStudio", label: "Como você conheceu o Studio?", tipo: "texto" },
+];
+
 // horários oficiais de aula do estúdio, usados no agrupamento "dia/noite" da Home e nas opções de aulas fixas
 export const HORARIOS_DIA = ["07:00", "08:00", "09:00", "10:00", "11:00"];
 export const HORARIOS_NOITE = ["15:00", "16:00", "17:00", "18:15", "19:15", "20:15"];

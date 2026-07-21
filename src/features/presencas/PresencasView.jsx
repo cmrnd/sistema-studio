@@ -88,26 +88,33 @@ export function PresencasView({ db, setDb }) {
             </div>
 
             <div className="ss-scroll" style={{ maxHeight: 480, overflowY: "auto", padding: "10px 18px 18px" }}>
-              <div style={{ display: "grid", gridTemplateColumns: COLUNAS, gap: 10, padding: "8px 10px", fontSize: 11, fontWeight: 600, color: C.inkSoft, textTransform: "uppercase", letterSpacing: 0.3 }}>
-                <span>Horário</span>
-                <span>Aluno</span>
-                <span>Modalidade</span>
-                <span>Professor</span>
-                <span>Status</span>
-              </div>
-              {aulasDoTurno.map((a) => (
-                <div
-                  key={a.key}
-                  className="ss-row"
-                  style={{ display: "grid", gridTemplateColumns: COLUNAS, gap: 10, alignItems: "center", padding: "9px 10px", borderRadius: 9, borderTop: `1px solid ${C.borderSoft}` }}
-                >
-                  <span className="ss-mono" style={{ fontSize: 12.5, fontWeight: 700, color: C.ink }}>{a.horario}</span>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.alunoNome}</span>
-                  <span style={{ fontSize: 12.5, color: C.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.modalidade}</span>
-                  <span style={{ fontSize: 12.5, color: C.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.instrutor || "—"}</span>
-                  <StatusPresencaSelect value={statusAtual(a.key)} onChange={(statusId) => alterarStatus(a.key, statusId)} placeholder="Pendente" />
+              {/* colunas de largura fixa (56px + 200px) não cabem numa tela de
+                  celular ao lado do nome/modalidade/professor — em vez de
+                  espremer, rola de lado (mesmo padrão do histórico da Ficha do Aluno). */}
+              <div style={{ overflowX: "auto" }}>
+                <div style={{ minWidth: 720 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: COLUNAS, gap: 10, padding: "8px 10px", fontSize: 11, fontWeight: 600, color: C.inkSoft, textTransform: "uppercase", letterSpacing: 0.3 }}>
+                    <span>Horário</span>
+                    <span>Aluno</span>
+                    <span>Modalidade</span>
+                    <span>Professor</span>
+                    <span>Status</span>
+                  </div>
+                  {aulasDoTurno.map((a) => (
+                    <div
+                      key={a.key}
+                      className="ss-row"
+                      style={{ display: "grid", gridTemplateColumns: COLUNAS, gap: 10, alignItems: "center", padding: "9px 10px", borderRadius: 9, borderTop: `1px solid ${C.borderSoft}` }}
+                    >
+                      <span className="ss-mono" style={{ fontSize: 12.5, fontWeight: 700, color: C.ink }}>{a.horario}</span>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.alunoNome}</span>
+                      <span style={{ fontSize: 12.5, color: C.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.modalidade}</span>
+                      <span style={{ fontSize: 12.5, color: C.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.instrutor || "—"}</span>
+                      <StatusPresencaSelect value={statusAtual(a.key)} onChange={(statusId) => alterarStatus(a.key, statusId)} placeholder="Pendente" />
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 10, padding: "14px 18px", borderTop: `1px solid ${C.borderSoft}` }}>

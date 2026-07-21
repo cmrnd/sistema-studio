@@ -38,7 +38,7 @@ export function RelatorioPlanoModal({ aluno, contrato, onClose }) {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 18 }}>
+      <div className="ss-grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 18 }}>
         <Indicador label="Previstas" valor={resumo.previstas} />
         <Indicador label="Realizadas" valor={resumo.realizadas} />
         <Indicador label="Restantes" valor={resumo.restantes} />
