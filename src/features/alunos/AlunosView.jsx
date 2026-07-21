@@ -43,6 +43,7 @@ export function AlunosView({ db, setDb }) {
           aluno={alunoSelecionado}
           contratos={db.contratos}
           fisios={fisios}
+          db={db}
           onBack={() => setSelecionadoId(null)}
           onEdit={() => setEditando(alunoSelecionado)}
         />
@@ -87,6 +88,7 @@ export function AlunosView({ db, setDb }) {
                 <div style={{ fontSize: 11.5, color: C.inkSoft }}>{a.modalidade} · {a.instrutor || "sem instrutor"}</div>
               </div>
               {a.responsavelFisio && <Badge tone="accent">Fisio: {a.responsavelFisio === "thais" ? "Thais" : "Juliana"}</Badge>}
+              {a.reposicoesDisponiveis > 0 && <Badge tone="sage">{a.reposicoesDisponiveis} reposição(ões)</Badge>}
               <StatusBadge status={a.status} />
             </div>
           ))

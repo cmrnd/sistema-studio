@@ -72,4 +72,7 @@ export const PAPEL_LABEL = { admin: "Administração", instrutor: "Instrutor(a)"
 // adiciona `presencas` (status oficial da aula, definido na tela Presenças). v4:
 // limpa exceções/presenças/histórico acumulados em testes, pra validar do zero
 // as regras novas (sincronização Agenda->Presenças, capacidade máxima de horário).
-export const STORAGE_KEY = "studio_db_v4";
+// v5: adiciona `reposicoesDisponiveis` ao aluno e o esquema de reposição avulsa
+// (`exceptions[...].avulsa`/`.alunoId`) — reseed necessário pra os créditos de
+// exemplo aparecerem.
+export const STORAGE_KEY = "studio_db_v5";

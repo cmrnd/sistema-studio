@@ -18,7 +18,7 @@ export function buildSeed() {
       status: "ativo", modalidade: "Pilates Aparelhos", instrutor: "Carla Mendes",
       responsavelFisio: "thais", observacoes: "Histórico de hérnia de disco L4-L5. Evitar flexão lombar acentuada.",
       aulasFixas: [{ id: "af1", diaSemana: dow, horario: "08:00", duracao: 50 }],
-      historicoReposicoes: [],
+      historicoReposicoes: [], reposicoesDisponiveis: 2,
     },
     {
       id: "al_002", nome: "Henrique Tavares", dataNascimento: "1985-11-02",
@@ -30,7 +30,7 @@ export function buildSeed() {
         { id: "af2", diaSemana: dow, horario: "09:00", duracao: 50 },
         { id: "af3", diaSemana: dowAlt, horario: "09:00", duracao: 50 },
       ],
-      historicoReposicoes: [],
+      historicoReposicoes: [], reposicoesDisponiveis: 0,
     },
     {
       id: "al_003", nome: "Marina Costa Ribeiro", dataNascimento: "1978-09-30",
@@ -39,7 +39,7 @@ export function buildSeed() {
       status: "ativo", modalidade: "Pilates Aparelhos", instrutor: "Carla Mendes",
       responsavelFisio: "juliana", observacoes: "Pós-operatório de manguito rotador (ombro direito). Liberada para cargas leves.",
       aulasFixas: [{ id: "af4", diaSemana: dow, horario: "10:00", duracao: 50 }],
-      historicoReposicoes: [],
+      historicoReposicoes: [], reposicoesDisponiveis: 1,
     },
     {
       id: "al_004", nome: "Pedro Almeida", dataNascimento: "1995-04-18",
@@ -48,7 +48,7 @@ export function buildSeed() {
       status: "inativo", modalidade: "Pilates Aparelhos", instrutor: "Carla Mendes",
       responsavelFisio: null, observacoes: "Trancou matrícula temporariamente.",
       aulasFixas: [{ id: "af5", diaSemana: dowAlt, horario: "18:00", duracao: 50 }],
-      historicoReposicoes: [],
+      historicoReposicoes: [], reposicoesDisponiveis: 0,
     },
     {
       id: "al_005", nome: "Renata Prado", dataNascimento: "1988-06-25",
@@ -57,7 +57,7 @@ export function buildSeed() {
       status: "ativo", modalidade: "Pilates Aparelhos", instrutor: "Carla Mendes",
       responsavelFisio: "thais", observacoes: "Gestante (2º trimestre). Adaptação de exercícios de impacto.",
       aulasFixas: [{ id: "af6", diaSemana: dow, horario: "19:00", duracao: 50 }],
-      historicoReposicoes: [],
+      historicoReposicoes: [], reposicoesDisponiveis: 0,
     },
   ];
 

@@ -6,6 +6,7 @@ export function StatusBadge({ status }) {
     fixa: { tone: "sage", label: "Aula fixa" },
     desmarcada: { tone: "danger", label: "Desmarcada" },
     reposicao: { tone: "accent", label: "Reposição" },
+    horario_alterado: { tone: "accent", label: "Horário alterado" },
     ativo: { tone: "success", label: "Ativo" },
     inativo: { tone: "neutral", label: "Inativo" },
     pago: { tone: "success", label: "Pago" },

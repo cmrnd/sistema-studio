@@ -16,17 +16,27 @@ export function ocupaVaga(presencaStatus) {
   return presencaStatus !== "desmarcou" && presencaStatus !== "studio_desmarcou";
 }
 
+// vagas ocupadas num horário específico, dentro de uma lista de aulas já
+// carregada (ex.: o retorno de getAulasDoDia) — separado de getOcupacaoData
+// pra quem já tem essa lista em mãos (ex.: drag-and-drop na Agenda) não
+// precisar rebuscar getAulasDoDia a cada checagem. `exceptionKeyIgnorada`
+// exclui a própria exceção sendo movida/editada da contagem — senão, mover
+// (ou reabrir) uma ocorrência sem trocar de horário se contaria como "lotando"
+// o próprio horário que ela mesma já ocupa.
+export function contarOcupacaoEmAulas(aulas, horario, exceptionKeyIgnorada) {
+  return aulas.filter((a) => a.horario === horario && ocupaVaga(a.presencaStatus) && a.exceptionKey !== exceptionKeyIgnorada).length;
+}
+
+export function horarioLotadoEmAulas(aulas, horario, exceptionKeyIgnorada) {
+  return contarOcupacaoEmAulas(aulas, horario, exceptionKeyIgnorada) >= CAPACIDADE_MAXIMA_HORARIO;
+}
+
 // vagas ocupadas numa data+horário específicos (aulas fixas do dia + reposições
 // que caem nessa data) — usado antes de criar qualquer ocorrência pontual num dia
 // já existente na Agenda (ex.: escolher a nova data/horário de uma reposição).
-// `exceptionKeyIgnorada` exclui a própria exceção sendo editada da contagem —
-// senão, reabrir uma reposição já existente sem trocar a data/horário se contaria
-// como "lotando" o próprio horário que ela mesma já ocupa.
 export function getOcupacaoData(db, dateISO, horario, exceptionKeyIgnorada) {
   if (!dateISO || !horario) return 0;
-  return getAulasDoDia(db, dateISO)
-    .filter((a) => a.horario === horario && ocupaVaga(a.presencaStatus) && a.exceptionKey !== exceptionKeyIgnorada)
-    .length;
+  return contarOcupacaoEmAulas(getAulasDoDia(db, dateISO), horario, exceptionKeyIgnorada);
 }
 
 export function horarioLotadoData(db, dateISO, horario, exceptionKeyIgnorada) {

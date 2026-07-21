@@ -14,7 +14,7 @@ export function AlunoForm({ initial, alunos = [], onSave, onClose }) {
   const [form, setForm] = useState(initial || {
     nome: "", dataNascimento: "", telefone: "", email: "", endereco: "",
     dataMatricula: toISO(new Date()), status: "ativo", modalidade: MODALIDADES[0],
-    instrutor: "", responsavelFisio: "", observacoes: "", aulasFixas: [],
+    instrutor: "", responsavelFisio: "", observacoes: "", aulasFixas: [], reposicoesDisponiveis: 0,
   });
 
   function set(field, value) { setForm((f) => ({ ...f, [field]: value })); }
@@ -64,6 +64,13 @@ export function AlunoForm({ initial, alunos = [], onSave, onClose }) {
           <option value="thais">Thais</option>
           <option value="juliana">Juliana</option>
         </select>
+      </Field>
+      <Field label="Reposições disponíveis">
+        <input
+          type="number" min="0" className="ss-input" style={inputStyle}
+          value={form.reposicoesDisponiveis ?? 0}
+          onChange={(e) => set("reposicoesDisponiveis", Math.max(0, Number(e.target.value) || 0))}
+        />
       </Field>
 
       <div style={{ marginTop: 4, marginBottom: 14 }}>

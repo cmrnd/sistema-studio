@@ -6,7 +6,7 @@ import { DIAS_SEMANA_ABREV, MESES, TURNOS, PRESENCA_STATUS } from "../../constan
 import { pad, toISO, formatDateBR, diasNoMes } from "../../utils/date";
 import { getAulasDoDia } from "../../utils/agenda";
 import { getStatusPrioritarioDoDia } from "../../utils/statusDia";
-import { uid } from "../../utils/id";
+import { aplicarOcorrencia, aplicarMovimentacaoHorario } from "../../utils/ocorrencias";
 import { OcorrenciaModal } from "./OcorrenciaModal";
 import { AulaTimelineDia } from "./AulaTimelineDia";
 
@@ -42,54 +42,27 @@ export function AgendaView({ db, setDb }) {
   }
 
   const aulasDoDiaSelecionado = contagemPorDia[diaSelecionado] || [];
-  const aulasParaOcorrencia = aulasDoDiaSelecionado.filter((a) => a.status === "fixa");
+  // aulas fixas de hoje: usadas só pra resolver/desambiguar o horário do fluxo
+  // de Desmarcar — Reposição não depende mais de haver aula fixa no dia
+  // selecionado (ver utils/ocorrencias.js e OcorrenciaModal.jsx). Inclui
+  // "horario_alterado" porque uma aula já movida no dia (drag-and-drop)
+  // continua sendo a aula de hoje daquele aluno, só em outro horário.
+  const aulasFixasDoDia = aulasDoDiaSelecionado.filter((a) => a.status === "fixa" || a.status === "horario_alterado");
   const fisios = db.users.filter((u) => u.papel === "fisio");
 
   function salvarOcorrencia(payload) {
-    // a chave da exceção sempre começa com a data da aula fixa original,
-    // então usamos ela pro histórico em vez de `diaSelecionado` — isso mantém
-    // o registro correto mesmo ao editar uma reposição a partir da data de destino.
-    const dataOriginal = payload.key.split("_")[0];
-    setDb((prev) => {
-      // uma vez que uma aula vira reposição, essa marca fica pra sempre nessa
-      // exceção — mesmo que depois ela seja desmarcada (aula perdida) — pra
-      // impedir reagendar de novo a partir dela (regra: 1 reposição por aula).
-      const origemReposicao = prev.exceptions[payload.key]?.origemReposicao || payload.tipo === "reposicao";
-      const exceptions = {
-        ...prev.exceptions,
-        [payload.key]: {
-          tipo: payload.tipo, obs: payload.obs, obsReposicao: payload.obsReposicao, novaData: payload.novaData, novoHorario: payload.novoHorario,
-          fisioterapeutaId: payload.fisioterapeutaId, origemReposicao, motivoDesmarque: payload.motivoDesmarque,
-        },
-      };
-      // sincronização automática Agenda -> Presenças: Desmarcou/Studio Desmarcou
-      // nascem aqui (a aula original sempre passa por um desses dois ao ser
-      // desmarcada ou reagendada) e já ficam prontos na tela Presenças, sem
-      // precisar de nenhuma ação adicional da fisio. Os demais status (Presença,
-      // Falta, Desmarcou Última Hora) continuam sendo definidos só em Presenças.
-      const presencas = { ...prev.presencas, [payload.key]: payload.motivoDesmarque };
-      const alunos = prev.alunos.map((a) => {
-        if (a.id !== payload.alunoId) return a;
-        // trava de unicidade: cada aula original é UMA entidade (identificada pela
-        // mesma exceptionKey), então só pode ter uma linha no histórico. Editar essa
-        // aula de novo — trocar desmarcada⇄reposição, ou só ajustar obs/fisio —
-        // atualiza essa mesma linha em vez de empilhar um novo registro pra ela.
-        const existente = (a.historicoReposicoes || []).find((h) => h.exceptionKey === payload.key);
-        const entrada = {
-          id: existente?.id ?? uid("hr"), exceptionKey: payload.key,
-          data: dataOriginal, horario: payload.horario, tipo: payload.tipo, obs: payload.obs,
-          novaData: payload.novaData, novoHorario: payload.novoHorario, fisioterapeutaId: payload.fisioterapeutaId,
-        };
-        const historico = existente
-          ? a.historicoReposicoes.map((h) => (h.exceptionKey === payload.key ? entrada : h))
-          : [...(a.historicoReposicoes || []), entrada];
-        return { ...a, historicoReposicoes: historico };
-      });
-      return { ...prev, exceptions, presencas, alunos };
-    });
+    setDb((prev) => aplicarOcorrencia(prev, payload));
     setModalAberto(false);
     setItemEditando(null);
     setPreSelecionado(null);
+  }
+
+  // drag-and-drop: mover uma ocorrência pra outro horário do mesmo dia (ver
+  // utils/ocorrencias.js) — nunca toca aulasFixas do aluno.
+  function moverOcorrencia(aula, novoHorario) {
+    setDb((prev) => aplicarMovimentacaoHorario(prev, {
+      exceptionKey: aula.exceptionKey, horarioOriginal: aula.horarioOriginal, novoHorario,
+    }));
   }
 
   // clique num bloco "fixa" da timeline: abre o modal já com esse aluno/horário
@@ -194,20 +167,18 @@ export function AgendaView({ db, setDb }) {
                 <SegmentedControl options={TURNOS} value={turno} onChange={setTurno} />
               </div>
             </div>
-            {aulasParaOcorrencia.length > 0 && (
-              <button onClick={() => { setPreSelecionado(null); setModalAberto(true); }} style={{ background: "none", border: "none", color: C.accent, cursor: "pointer", fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 4 }}>
-                <Plus size={13} /> ocorrência
-              </button>
-            )}
+            <button onClick={() => { setPreSelecionado(null); setModalAberto(true); }} style={{ background: "none", border: "none", color: C.accent, cursor: "pointer", fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 4 }}>
+              <Plus size={13} /> ocorrência
+            </button>
           </div>
-          <AulaTimelineDia aulas={aulasDoDiaSelecionado} turno={turno} onNovaOcorrencia={abrirNovaOcorrencia} onEditar={setItemEditando} />
+          <AulaTimelineDia aulas={aulasDoDiaSelecionado} turno={turno} onNovaOcorrencia={abrirNovaOcorrencia} onEditar={setItemEditando} onMoverOcorrencia={moverOcorrencia} />
         </Card>
       </div>
 
       {(modalAberto || itemEditando) && (
         <OcorrenciaModal
           data={itemEditando ? (itemEditando.origemData || diaSelecionado) : diaSelecionado}
-          alunosOpcoes={aulasParaOcorrencia}
+          aulasFixasDoDia={aulasFixasDoDia}
           initial={itemEditando ? {
             key: itemEditando.key,
             exceptionKey: itemEditando.exceptionKey,
@@ -226,6 +197,10 @@ export function AgendaView({ db, setDb }) {
             // trava a opção "Reposição" no modal: essa ocorrência já é (ou já foi)
             // uma reposição, então não pode gerar outra — só resta desmarcar.
             origemReposicao: !!itemEditando.origemReposicao,
+            // reposição avulsa (sem aula de origem, ver utils/ocorrencias.js): o
+            // modal trava o toggle de tipo em "Reposição" e só libera os campos
+            // de reagendamento, já que não existe "virar Desmarcar" sem origem.
+            avulsa: !!itemEditando.avulsa,
             // status oficial registrado na tela Presenças (fonte única da verdade) —
             // "presenca" trava reposição/desmarque, exceto pela exceção administrativa.
             presencaStatus: itemEditando.presencaStatus || null,

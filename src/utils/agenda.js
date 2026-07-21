@@ -58,6 +58,12 @@ export function getAulasDoDia(db, dateISO) {
           motivoDesmarque: exc.motivoDesmarque,
           presencaStatus: db.presencas?.[key] || null,
         });
+      } else if (exc && exc.tipo === "horario_alterado") {
+        // ajuste pontual do dia (ex.: aluno antecipou/atrasou a aula hoje) — mesma
+        // chave de sempre (identidade continua sendo o horário fixo original), só
+        // o horário exibido muda. Não mexe em aulasFixas nem em crédito de
+        // reposição (ver utils/ocorrencias.js).
+        itens.push({ ...base, status: "horario_alterado", horario: exc.novoHorario, presencaStatus: db.presencas?.[key] || null });
       } else {
         itens.push({ ...base, status: "fixa", presencaStatus: db.presencas?.[key] || null });
       }
@@ -65,7 +71,13 @@ export function getAulasDoDia(db, dateISO) {
   });
   Object.entries(db.exceptions).forEach(([key, exc]) => {
     if (exc.tipo === "reposicao" && exc.novaData === dateISO) {
-      const { data: origData, alunoId, horario: horarioOriginal } = parseExceptionKey(key);
+      // reposição avulsa (desacoplada de aula fixa, ver utils/ocorrencias.js): não
+      // existe ocorrência de origem, então alunoId vem explícito da própria exceção
+      // — nunca de parseExceptionKey, que não sabe separar o sufixo aleatório da
+      // chave sintética ("reposicao_alunoId_xxxxx") em data/alunoId/horário.
+      const { alunoId, origData, horarioOriginal } = exc.avulsa
+        ? { alunoId: exc.alunoId, origData: undefined, horarioOriginal: undefined }
+        : (() => { const p = parseExceptionKey(key); return { alunoId: p.alunoId, origData: p.data, horarioOriginal: p.horario }; })();
       const aluno = db.alunos.find((a) => a.id === alunoId);
       if (aluno) {
         const chaveReposicao = key + "_rep";
@@ -73,7 +85,7 @@ export function getAulasDoDia(db, dateISO) {
           key: chaveReposicao, exceptionKey: key, alunoId, alunoNome: aluno.nome,
           horario: exc.novoHorario || "—", horarioOriginal, modalidade: aluno.modalidade, instrutor: aluno.instrutor,
           responsavelFisioPadrao: aluno.responsavelFisio, status: "reposicao", origemData: origData, obs: exc.obs,
-          obsReposicao: exc.obsReposicao,
+          obsReposicao: exc.obsReposicao, avulsa: !!exc.avulsa,
           novaData: dateISO, novoHorario: exc.novoHorario, fisioterapeutaId: exc.fisioterapeutaId, fisioterapeutaNome: nomeFisio(db, exc.fisioterapeutaId),
           origemReposicao: exc.origemReposicao, motivoDesmarque: exc.motivoDesmarque,
           presencaStatus: db.presencas?.[chaveReposicao] || null,
@@ -82,6 +94,23 @@ export function getAulasDoDia(db, dateISO) {
     }
   });
   return itens.sort((a, b) => (a.horario || "").localeCompare(b.horario || ""));
+}
+
+// conta quantas aulas com presença registrada ("presenca") um aluno já teve,
+// percorrendo db.presencas — usado só pelo card "Resumo" da Ficha do Aluno.
+// cada chave pode ser: a aula de origem ("AAAA-MM-DD_alunoId_horario"), o destino
+// de uma reposição ligada a uma origem (mesmo formato + "_rep") ou o destino de
+// uma reposição avulsa ("reposicao_alunoId_xxxxx_rep") — só esse último precisa
+// olhar a exceção por trás pra descobrir o alunoId, os outros dois já têm o id
+// posicionado corretamente pra parseExceptionKey.
+export function contarAulasRealizadas(db, alunoId) {
+  return Object.entries(db.presencas || {}).filter(([key, status]) => {
+    if (status !== "presenca") return false;
+    const semSufixo = key.endsWith("_rep") ? key.slice(0, -4) : key;
+    const exc = db.exceptions[semSufixo];
+    const dono = exc?.avulsa ? exc.alunoId : parseExceptionKey(semSufixo).alunoId;
+    return dono === alunoId;
+  }).length;
 }
 
 // agrupa uma lista de aulas (ex: retorno de getAulasDoDia) nos períodos "dia" e "noite"

@@ -1,19 +1,25 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowLeft, Edit2, Cake, Phone, Mail, MapPin, ClipboardList, FileText } from "lucide-react";
 import { C } from "../../theme";
-import { Card, Badge, StatusBadge, EmptyState, Button } from "../../components/ui";
+import { Card, Badge, StatusBadge, EmptyState, Button, Indicador } from "../../components/ui";
 import { getIdade, formatDateBR, diaSemanaLabel } from "../../utils/date";
 import { formatMoney } from "../../utils/format";
+import { contarAulasRealizadas } from "../../utils/agenda";
+import { getRelatorioPlano } from "../../utils/relatorio";
 import { RelatorioPlanoModal } from "./RelatorioPlanoModal";
 
 const COLUNAS_HISTORICO = "100px 190px 140px 180px 1fr";
 
-// ficha completa de um aluno: dados, aulas fixas e histórico de reposições/desmarques
-export function FichaAluno({ aluno, contratos, fisios = [], onBack, onEdit }) {
+// ficha completa de um aluno: resumo de reposições, dados, aulas fixas e
+// histórico de reposições/desmarques — a fonte principal de consulta sobre o
+// aluno (ver utils/ocorrencias.js pra como as reposições/créditos são gerados).
+export function FichaAluno({ aluno, contratos, fisios = [], db, onBack, onEdit }) {
   const idade = getIdade(aluno.dataNascimento);
   const contrato = contratos.find((c) => c.alunoId === aluno.id && c.status === "ativo");
   const [relatorioAberto, setRelatorioAberto] = useState(false);
   const historicoOrdenado = [...(aluno.historicoReposicoes || [])].sort((a, b) => a.data.localeCompare(b.data));
+  const relatorio = getRelatorioPlano(aluno, contrato);
+  const aulasRealizadas = useMemo(() => contarAulasRealizadas(db, aluno.id), [db, aluno.id]);
   return (
     <div className="ss-fade">
       <button onClick={onBack} style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", color: C.inkSoft, fontSize: 13, cursor: "pointer", marginBottom: 14, padding: 0 }}>
@@ -30,6 +36,17 @@ export function FichaAluno({ aluno, contratos, fisios = [], onBack, onEdit }) {
         </div>
         <Button variant="secondary" icon={Edit2} onClick={onEdit}>Editar</Button>
       </div>
+
+      <Card style={{ marginBottom: 16 }}>
+        <h3 className="ss-display" style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Resumo</h3>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8 }}>
+          <Indicador label="Reposições disponíveis" valor={aluno.reposicoesDisponiveis ?? 0} />
+          <Indicador label="Reposições utilizadas" valor={relatorio.contagens.reposicoes} />
+          <Indicador label="Aulas desmarcadas" valor={relatorio.contagens.desmarques} />
+          <Indicador label="Aulas realizadas" valor={aulasRealizadas} />
+          <Indicador label="Saldo do plano" valor="A implementar" />
+        </div>
+      </Card>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }} className="ss-grid-ficha">
         <Card>

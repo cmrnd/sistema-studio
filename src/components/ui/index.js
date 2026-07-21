@@ -10,3 +10,5 @@ export { SectionTitle } from "./SectionTitle";
 export { SegmentedControl } from "./SegmentedControl";
 export { StatusPresencaSelect } from "./StatusPresencaSelect";
 export { PresencaStatusBadge } from "./PresencaStatusBadge";
+export { SearchSelect } from "./SearchSelect";
+export { Indicador } from "./Indicador";
