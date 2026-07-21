@@ -46,7 +46,7 @@ export function AlunosView({ db, setDb }) {
           onBack={() => setSelecionadoId(null)}
           onEdit={() => setEditando(alunoSelecionado)}
         />
-        {editando && <AlunoForm initial={editando} onClose={() => setEditando(null)} onSave={salvarAluno} />}
+        {editando && <AlunoForm initial={editando} alunos={db.alunos} onClose={() => setEditando(null)} onSave={salvarAluno} />}
       </>
     );
   }
@@ -93,7 +93,7 @@ export function AlunosView({ db, setDb }) {
         )}
       </Card>
 
-      {formAberto && <AlunoForm onClose={() => setFormAberto(false)} onSave={salvarAluno} />}
+      {formAberto && <AlunoForm alunos={db.alunos} onClose={() => setFormAberto(false)} onSave={salvarAluno} />}
     </div>
   );
 }

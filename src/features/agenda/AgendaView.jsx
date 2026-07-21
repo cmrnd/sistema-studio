@@ -57,8 +57,17 @@ export function AgendaView({ db, setDb }) {
       const origemReposicao = prev.exceptions[payload.key]?.origemReposicao || payload.tipo === "reposicao";
       const exceptions = {
         ...prev.exceptions,
-        [payload.key]: { tipo: payload.tipo, obs: payload.obs, novaData: payload.novaData, novoHorario: payload.novoHorario, fisioterapeutaId: payload.fisioterapeutaId, origemReposicao },
+        [payload.key]: {
+          tipo: payload.tipo, obs: payload.obs, obsReposicao: payload.obsReposicao, novaData: payload.novaData, novoHorario: payload.novoHorario,
+          fisioterapeutaId: payload.fisioterapeutaId, origemReposicao, motivoDesmarque: payload.motivoDesmarque,
+        },
       };
+      // sincronização automática Agenda -> Presenças: Desmarcou/Studio Desmarcou
+      // nascem aqui (a aula original sempre passa por um desses dois ao ser
+      // desmarcada ou reagendada) e já ficam prontos na tela Presenças, sem
+      // precisar de nenhuma ação adicional da fisio. Os demais status (Presença,
+      // Falta, Desmarcou Última Hora) continuam sendo definidos só em Presenças.
+      const presencas = { ...prev.presencas, [payload.key]: payload.motivoDesmarque };
       const alunos = prev.alunos.map((a) => {
         if (a.id !== payload.alunoId) return a;
         // trava de unicidade: cada aula original é UMA entidade (identificada pela
@@ -76,7 +85,7 @@ export function AgendaView({ db, setDb }) {
           : [...(a.historicoReposicoes || []), entrada];
         return { ...a, historicoReposicoes: historico };
       });
-      return { ...prev, exceptions, alunos };
+      return { ...prev, exceptions, presencas, alunos };
     });
     setModalAberto(false);
     setItemEditando(null);
@@ -210,6 +219,7 @@ export function AgendaView({ db, setDb }) {
             // que diz que a exceção por trás dela é do tipo "reposicao".
             tipo: (itemEditando.status === "reposicao" || itemEditando.novaData) ? "reposicao" : "desmarcada",
             obs: itemEditando.obs || "",
+            obsReposicao: itemEditando.obsReposicao || "",
             novaData: itemEditando.novaData || "",
             novoHorario: (itemEditando.status === "reposicao" || itemEditando.novaData) ? itemEditando.novoHorario : "",
             fisioterapeutaId: itemEditando.fisioterapeutaId || "",
@@ -219,9 +229,13 @@ export function AgendaView({ db, setDb }) {
             // status oficial registrado na tela Presenças (fonte única da verdade) —
             // "presenca" trava reposição/desmarque, exceto pela exceção administrativa.
             presencaStatus: itemEditando.presencaStatus || null,
+            // quem desmarcou (aluno/studio) — sincronizado automaticamente pra
+            // db.presencas ao salvar (ver AgendaView.salvarOcorrencia).
+            motivoDesmarque: itemEditando.motivoDesmarque || "desmarcou",
           } : null}
           preSelecionado={preSelecionado}
           fisios={fisios}
+          db={db}
           onClose={() => { setModalAberto(false); setItemEditando(null); setPreSelecionado(null); }}
           onSave={salvarOcorrencia}
           onLimparPresenca={limparPresenca}

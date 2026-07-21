@@ -105,7 +105,7 @@ export function PresencasView({ db, setDb }) {
                   <span style={{ fontSize: 13, fontWeight: 600, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.alunoNome}</span>
                   <span style={{ fontSize: 12.5, color: C.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.modalidade}</span>
                   <span style={{ fontSize: 12.5, color: C.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.instrutor || "—"}</span>
-                  <StatusPresencaSelect value={statusAtual(a.key)} onChange={(statusId) => alterarStatus(a.key, statusId)} />
+                  <StatusPresencaSelect value={statusAtual(a.key)} onChange={(statusId) => alterarStatus(a.key, statusId)} placeholder="Pendente" />
                 </div>
               ))}
             </div>

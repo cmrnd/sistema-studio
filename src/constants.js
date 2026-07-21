@@ -69,5 +69,7 @@ export const PAPEL_LABEL = { admin: "Administração", instrutor: "Instrutor(a)"
 // versão bumped a cada mudança de formato do db salvo (localStorage) — assim o
 // app descarta dados antigos incompatíveis e recarrega o seed sozinho, sem
 // precisar que cada usuário apague o storage manualmente pelo DevTools. v3:
-// adiciona `presencas` (status oficial da aula, definido na tela Presenças).
-export const STORAGE_KEY = "studio_db_v3";
+// adiciona `presencas` (status oficial da aula, definido na tela Presenças). v4:
+// limpa exceções/presenças/histórico acumulados em testes, pra validar do zero
+// as regras novas (sincronização Agenda->Presenças, capacidade máxima de horário).
+export const STORAGE_KEY = "studio_db_v4";

@@ -14,16 +14,25 @@ import { CalendarDays } from "lucide-react";
 //
 // a cor da borda e o badge de status vêm de `presencaStatus` (registrado na tela
 // Presenças, fonte única da verdade) — não da estrutura própria da Agenda
-// (fixa/desmarcada/reposição). O StatusBadge de Desmarcada/Reposição continua
-// aparecendo à parte, porque é informação de AGENDAMENTO (a Agenda ainda controla
-// reposições), independente de a presença já ter sido registrada ou não.
+// (fixa/desmarcada/reposição). Cada aula mostra UM único status principal — nunca
+// "Pendente" (ou qualquer status de presença) ao lado de outro rótulo concorrente.
+// Por isso o StatusBadge de "Desmarcada" não aparece mais: assim que uma aula é
+// desmarcada na Agenda, ela já sincroniza um status de presença real (Desmarcou/
+// Studio Desmarcou — ver AgendaView.salvarOcorrencia), que é estritamente mais
+// específico e substitui o rótulo genérico. "Reposição" continua aparecendo à
+// parte, porque não é um status de presença — é informação de AGENDAMENTO (a
+// Agenda ainda controla reposições) sobre uma aula futura, cuja própria presença
+// (Pendente até lá) é independente da aula original que ela substitui.
 function BlocoAula({ a, onNovaOcorrencia, onEditar }) {
   const statusPresenca = getStatusDaAula(a);
   const cor = statusPresenca?.color || C.border;
   const editavel = a.status === "desmarcada" || a.status === "reposicao";
   const titulo = [
-    a.obs,
+    // "obs" é o motivo do cancelamento (registrado na aula original); "obsReposicao"
+    // é a observação própria da reposição — vocabulários separados, ver OcorrenciaModal.
+    a.status !== "reposicao" ? a.obs : null,
     a.status === "reposicao" && a.origemData ? `vindo de ${formatDateBR(a.origemData)}` : null,
+    a.status === "reposicao" && a.obsReposicao ? a.obsReposicao : null,
     // a própria aula original desmarcada carrega novaData quando também virou uma
     // reposição — mostra pra onde foi, já que ela continua aqui na data de origem.
     a.status === "desmarcada" && a.novaData ? `reposição em ${formatDateBR(a.novaData)}${a.novoHorario ? " " + a.novoHorario : ""}` : null,
@@ -46,7 +55,7 @@ function BlocoAula({ a, onNovaOcorrencia, onEditar }) {
       </div>
       <div style={{ marginTop: 4, display: "flex", flexWrap: "wrap", gap: 4 }}>
         <PresencaStatusBadge status={a.presencaStatus} />
-        {a.status !== "fixa" && <StatusBadge status={a.status} />}
+        {a.status === "reposicao" && <StatusBadge status={a.status} />}
       </div>
       {a.status === "desmarcada" && a.novaData && (
         <div style={{ fontSize: 10, color: C.accentDark, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>

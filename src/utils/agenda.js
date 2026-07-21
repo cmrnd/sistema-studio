@@ -29,7 +29,10 @@ function nomeFisio(db, fisioterapeutaId) {
 // monta a lista de aulas de um dia: aulas fixas + desmarques + reposições que caem
 // nessa data. `presencaStatus` vem de `db.presencas` (chave = `item.key`) — status
 // oficial da aula, registrado só pela tela Presenças (fonte única da verdade); aqui
-// só é consumido/exibido, nunca inferido ou recalculado.
+// só é consumido/exibido, nunca inferido ou recalculado. `motivoDesmarque` (quem
+// desmarcou: aluno ou studio, ver AgendaView.salvarOcorrencia) é a exceção a essa
+// regra — Desmarcou/Studio Desmarcou nascem na Agenda e são sincronizados direto
+// pra `db.presencas`, então já chegam preenchidos quando a fisio abre Presenças.
 export function getAulasDoDia(db, dateISO) {
   const dow = parseISO(dateISO).getDay();
   const itens = [];
@@ -48,10 +51,11 @@ export function getAulasDoDia(db, dateISO) {
         // onde foi remarcada (novaData/novoHorario). O bloco de destino (abaixo)
         // é quem aparece como "reposicao" no dia pra onde a aula foi.
         itens.push({
-          ...base, status: "desmarcada", obs: exc.obs, fisioterapeutaId: exc.fisioterapeutaId,
+          ...base, status: "desmarcada", obs: exc.obs, obsReposicao: exc.obsReposicao, fisioterapeutaId: exc.fisioterapeutaId,
           fisioterapeutaNome: nomeFisio(db, exc.fisioterapeutaId), origemReposicao: exc.origemReposicao,
           novaData: exc.tipo === "reposicao" ? exc.novaData : undefined,
           novoHorario: exc.tipo === "reposicao" ? exc.novoHorario : undefined,
+          motivoDesmarque: exc.motivoDesmarque,
           presencaStatus: db.presencas?.[key] || null,
         });
       } else {
@@ -69,8 +73,10 @@ export function getAulasDoDia(db, dateISO) {
           key: chaveReposicao, exceptionKey: key, alunoId, alunoNome: aluno.nome,
           horario: exc.novoHorario || "—", horarioOriginal, modalidade: aluno.modalidade, instrutor: aluno.instrutor,
           responsavelFisioPadrao: aluno.responsavelFisio, status: "reposicao", origemData: origData, obs: exc.obs,
+          obsReposicao: exc.obsReposicao,
           novaData: dateISO, novoHorario: exc.novoHorario, fisioterapeutaId: exc.fisioterapeutaId, fisioterapeutaNome: nomeFisio(db, exc.fisioterapeutaId),
-          origemReposicao: exc.origemReposicao, presencaStatus: db.presencas?.[chaveReposicao] || null,
+          origemReposicao: exc.origemReposicao, motivoDesmarque: exc.motivoDesmarque,
+          presencaStatus: db.presencas?.[chaveReposicao] || null,
         });
       }
     }
