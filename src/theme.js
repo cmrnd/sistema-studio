@@ -12,7 +12,7 @@ export const C = {
   sage: "#7C8C7A",
   sageSoft: "#E2E8DE",
   accentDark: "#23a9a3",
-  accentDark: "#23a9a3",
+  accentDark: "#000000",
   danger: "#23a9a3",
   dangerSoft: "#F3DBD7",
   success: "#5C7A3A",

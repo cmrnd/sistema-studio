@@ -46,13 +46,42 @@ export const HORARIOS_TURNO = {
   tarde: ["15:00", "16:00", "17:00", "18:15", "19:15"],
 };
 
-// opções de status de presença (tela Presenças), na ordem em que aparecem no menu do botão
-export const PRESENCA_STATUS = [
+// status possíveis de uma aula (db.aulas[].status), na ordem em que aparecem no menu do
+// botão — "agendada" é o estado inicial de toda aula gerada a partir do contrato, antes
+// de qualquer registro; os demais são os mesmos usados historicamente na tela Presenças.
+export const AULA_STATUS = [
+  { id: "agendada", label: "Agendada", color: "#3B6FA0", bg: "#DDE7F2" },
   { id: "presenca", label: "Presença", color: "#2E7D32", bg: "#E1F0E1" },
   { id: "falta", label: "Falta", color: "#B3261E", bg: "#FBE4E2" },
   { id: "desmarcou", label: "Desmarcou", color: "#B26A00", bg: "#FBEBD2" },
   { id: "desmarcou_ultima_hora", label: "Desmarcou Última Hora", color: "#8C1D18", bg: "#F6DAD8" },
   { id: "studio_desmarcou", label: "Studio Desmarcou", color: "#4A4A4A", bg: "#E7E5E0" },
+];
+
+// status de aula elegíveis a gerar reposição (ver utils/aulas.js:criarReposicao) —
+// Falta nunca gera reposição (aula simplesmente perdida).
+export const STATUS_ELEGIVEL_REPOSICAO = ["desmarcou", "desmarcou_ultima_hora", "studio_desmarcou"];
+
+// tipos de plano disponíveis no cadastro (ver features/planos/PlanoForm.jsx) — `meses`
+// é usado por utils/planos.js:calcularDataFimPlano pra sugerir a data de término
+// automaticamente; "personalizado" não tem duração fixa (`meses: null`), então a data
+// de término precisa ser preenchida manualmente.
+export const TIPOS_PLANO = [
+  { id: "mensal", label: "Mensal", meses: 1 },
+  { id: "trimestral", label: "Trimestral", meses: 3 },
+  { id: "semestral", label: "Semestral", meses: 6 },
+  { id: "anual", label: "Anual", meses: 12 },
+  { id: "personalizado", label: "Personalizado", meses: null },
+];
+
+// frequência semanal do plano — só informativo/exibição (ver features/planos/PlanoForm.jsx);
+// quem efetivamente gera as aulas é `plano.horariosSemana`, não este campo.
+export const FREQUENCIA_SEMANAL = [
+  { id: "1x", label: "1x por semana" },
+  { id: "2x", label: "2x por semana" },
+  { id: "3x", label: "3x por semana" },
+  { id: "4x", label: "4x por semana" },
+  { id: "livre", label: "Livre" },
 ];
 
 export const FERIADOS = [
@@ -78,7 +107,7 @@ export const NAV_ITEMS = [
   { id: "presencas", label: "Presenças", icon: ClipboardCheck, roles: ["admin", "instrutor", "fisio"] },
   { id: "alunos", label: "Alunos", icon: Users, roles: ["admin", "instrutor"] },
   { id: "fisio", label: "Fisio", icon: HeartPulse, roles: ["admin", "fisio"] },
-  { id: "contratos", label: "Contratos", icon: FileText, roles: ["admin"] },
+  { id: "planos", label: "Planos", icon: FileText, roles: ["admin"] },
   { id: "financeiro", label: "Financeiro", icon: DollarSign, roles: ["admin"] },
 ];
 
@@ -92,5 +121,10 @@ export const PAPEL_LABEL = { admin: "Administração", instrutor: "Instrutor(a)"
 // as regras novas (sincronização Agenda->Presenças, capacidade máxima de horário).
 // v5: adiciona `reposicoesDisponiveis` ao aluno e o esquema de reposição avulsa
 // (`exceptions[...].avulsa`/`.alunoId`) — reseed necessário pra os créditos de
-// exemplo aparecerem.
-export const STORAGE_KEY = "studio_db_v5";
+// exemplo aparecerem. v6: substitui aulasFixas/exceptions/presencas/
+// historicoReposicoes/reposicoesDisponiveis por `db.aulas` (histórico de aulas
+// gerado a partir do contrato — ver utils/aulas.js) — mudança incompatível de
+// formato, reseed necessário. v7: renomeia `contratos` para `planos` e formaliza
+// tipo/frequência/horário-por-dia/profissional padrão (ver utils/planos.js);
+// `aula.contratoId` vira `aula.planoId` — reseed necessário.
+export const STORAGE_KEY = "studio_db_v7";

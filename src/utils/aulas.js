@@ -1,0 +1,108 @@
+import { parseISO, toISO } from "./date";
+import { uid } from "./id";
+import { STATUS_ELEGIVEL_REPOSICAO } from "../constants";
+
+const UM_DIA_MS = 86400000;
+
+// gera uma aula "agendada" para cada data entre o início e o término do plano que caia
+// em algum dos dias contratados — cada dia pode ter seu próprio horário
+// (`plano.horariosSemana`, ver features/planos/PlanoForm.jsx). É a fonte de todo o
+// histórico de aulas do aluno (ver HistoricoAulasCard.jsx). Todo plano tem `dataFim`
+// (auto-calculada ou preenchida manualmente — ver utils/planos.js), então não existe
+// geração "em aberto"/rolante: a lista é sempre finita e conhecida no momento do salvar.
+export function gerarAulasPlano(plano) {
+  if (!plano.horariosSemana?.length || !plano.dataFim) return [];
+  const porDia = new Map(plano.horariosSemana.map((h) => [h.diaSemana, h.horario]));
+  const limite = parseISO(plano.dataFim);
+  const aulas = [];
+  for (let cursor = parseISO(plano.dataInicio); cursor <= limite; cursor = new Date(cursor.getTime() + UM_DIA_MS)) {
+    const horario = porDia.get(cursor.getDay());
+    if (horario) {
+      aulas.push({
+        id: uid("aula"), alunoId: plano.alunoId, planoId: plano.id,
+        data: toISO(cursor), horario, status: "agendada",
+        profissionalId: plano.profissionalPadraoId || null, observacao: "",
+      });
+    }
+  }
+  return aulas;
+}
+
+// mescla aulas recém-geradas no db sem duplicar quem já existe — a identidade de uma
+// aula gerada é plano + data (nunca o horário, que pode ter sido ajustado manualmente
+// no dia via moverHorarioMesmoDia).
+function mesclarAulasGeradas(existentes, geradas) {
+  const chaves = new Set(existentes.map((a) => `${a.planoId}_${a.data}`));
+  const novas = geradas.filter((a) => !chaves.has(`${a.planoId}_${a.data}`));
+  return novas.length ? [...existentes, ...novas] : existentes;
+}
+
+// garante que todo plano ativo tenha suas aulas previstas geradas — chamado ao carregar
+// o db (ver DbContext.jsx) e ao salvar um plano novo (ver PlanosView.jsx/PlanosTab.jsx),
+// pra nunca precisar cadastrar uma aula manualmente. Idempotente: repetir não duplica nada.
+export function garantirAulasGeradas(db) {
+  const aulas = (db.planos || [])
+    .filter((p) => p.status === "ativo")
+    .reduce((acc, p) => mesclarAulasGeradas(acc, gerarAulasPlano(p)), db.aulas || []);
+  return aulas === db.aulas ? db : { ...db, aulas };
+}
+
+export function atualizarStatusAula(db, aulaId, status) {
+  return { ...db, aulas: db.aulas.map((a) => (a.id === aulaId ? { ...a, status } : a)) };
+}
+
+export function atualizarAula(db, aulaId, patch) {
+  return { ...db, aulas: db.aulas.map((a) => (a.id === aulaId ? { ...a, ...patch } : a)) };
+}
+
+// desmarca várias aulas de uma vez (ver features/agenda/BuscarOcorrenciaModal.jsx,
+// modo "Desmarcar múltiplas aulas") — útil quando um aluno vai ficar ausente por um
+// período (ex.: viagem) e cancelar aula por aula seria repetitivo. Cada aula continua
+// existindo e sendo independente: nada aqui gera reposição automaticamente — cada uma
+// poderá ter a sua própria agendada depois, individualmente (ver criarReposicao).
+export function desmarcarAulas(db, aulaIds) {
+  const idsSet = new Set(aulaIds);
+  return { ...db, aulas: db.aulas.map((a) => (idsSet.has(a.id) ? { ...a, status: "desmarcou" } : a)) };
+}
+
+// aula elegível a gerar reposição: status de desmarque, ainda sem reposição vinculada, e
+// ela mesma não é já uma reposição de outra aula — trava a regra "nunca reposição de
+// reposição" (ver constants.js:STATUS_ELEGIVEL_REPOSICAO).
+export function podeGerarReposicao(aula) {
+  return STATUS_ELEGIVEL_REPOSICAO.includes(aula.status) && !aula.reposicaoId && !aula.origemAulaId;
+}
+
+// cria a aula de reposição vinculada à aula original (origemAulaId) e marca a original
+// com a referência de volta (reposicaoId) — uma vez setado, a origem nunca mais aparece
+// como elegível em podeGerarReposicao (trava de unicidade: 1 reposição por aula). A
+// reposição herda o mesmo `planoId` da origem: nunca mistura aulas de planos diferentes.
+export function criarReposicao(db, { origemAulaId, novaData, novoHorario, profissionalId, observacao }) {
+  const origem = db.aulas.find((a) => a.id === origemAulaId);
+  if (!origem || !podeGerarReposicao(origem)) return db;
+  const novaAula = {
+    id: uid("aula"), alunoId: origem.alunoId, planoId: origem.planoId,
+    data: novaData, horario: novoHorario, status: "agendada",
+    profissionalId: profissionalId || null, observacao: observacao || "",
+    origemAulaId: origem.id,
+  };
+  return {
+    ...db,
+    aulas: [
+      ...db.aulas.map((a) => (a.id === origemAulaId ? { ...a, reposicaoId: novaAula.id } : a)),
+      novaAula,
+    ],
+  };
+}
+
+// move uma aula pra outro horário do MESMO dia (drag-and-drop na Agenda) — só se aplica a
+// aulas ainda "agendada" (ver AulaTimelineDia.podeArrastar). Guarda o horário gerado
+// originalmente na primeira vez que ela é movida, só para exibição ("originalmente às").
+export function moverHorarioMesmoDia(db, aulaId, novoHorario) {
+  return {
+    ...db,
+    aulas: db.aulas.map((a) => {
+      if (a.id !== aulaId || a.horario === novoHorario) return a;
+      return { ...a, horario: novoHorario, horarioOriginal: a.horarioOriginal || a.horario };
+    }),
+  };
+}

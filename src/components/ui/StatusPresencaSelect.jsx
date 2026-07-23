@@ -2,26 +2,29 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { C } from "../../theme";
-import { PRESENCA_STATUS } from "../../constants";
+import { AULA_STATUS } from "../../constants";
 
 const MENU_WIDTH = 210;
 
 // botão único que abre um menu com as opções passadas em `options` (cada uma com
 // id/label/color/bg); ao escolher, o menu fecha e o próprio botão passa a exibir
-// a cor/label escolhida. Sem `options`, usa PRESENCA_STATUS (uso original, na tela
-// Presenças) — também reaproveitado na ficha do aluno para Status/Profissional do
-// histórico. Mantém a interface com um clique em vez de vários botões lado a lado.
+// a cor/label escolhida. Sem `options`, usa AULA_STATUS (uso original, na tela
+// Presenças) — também reaproveitado no Histórico de Aulas da Ficha do Aluno. Mantém a
+// interface com um clique em vez de vários botões lado a lado.
 //
 // O menu é renderizado num portal (position: fixed, calculado via
 // getBoundingClientRect) em vez de posicionado dentro da própria linha: assim
 // ele nunca fica cortado pelo scroll da lista nem escondido atrás das linhas
 // seguintes quando há muitas aulas.
-export function StatusPresencaSelect({ value, onChange, options = PRESENCA_STATUS, placeholder = "Status" }) {
+export function StatusPresencaSelect({ value, onChange, options = AULA_STATUS, placeholder = "Status" }) {
   const [aberto, setAberto] = useState(false);
   const [pos, setPos] = useState(null);
   const btnRef = useRef(null);
   const menuRef = useRef(null);
-  const atual = options.find((s) => s.id === value);
+  // se o valor atual não está entre as opções selecionáveis (ex.: Presenças esconde
+  // "Desmarcou" do menu, mas uma aula pode já estar nesse status vindo da Agenda),
+  // ainda assim mostra o rótulo/cor corretos no botão em vez de aparentar "sem status".
+  const atual = options.find((s) => s.id === value) || AULA_STATUS.find((s) => s.id === value);
 
   function abrir() {
     const r = btnRef.current.getBoundingClientRect();

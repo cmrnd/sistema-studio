@@ -1,46 +1,71 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ClipboardCheck, Check } from "lucide-react";
 import { C, inputStyle } from "../../theme";
 import { Card, SectionTitle, EmptyState, SegmentedControl, StatusPresencaSelect, Button } from "../../components/ui";
-import { TURNOS } from "../../constants";
+import { TURNOS, AULA_STATUS } from "../../constants";
 import { toISO, formatDateBR } from "../../utils/date";
 import { getAulasDoDia, agruparAulasPorPeriodo } from "../../utils/agenda";
 
 const COLUNAS = "56px 1.4fr 1fr 1fr 200px";
 
-// tela "Presenças": registro do status de cada aula do turno (presença, falta,
-// desmarque...) — é a fonte única da verdade sobre o status de cada aula em todo
-// o sistema (ver `db.presencas`, em utils/agenda.js e utils/statusDia.js); a
-// Agenda só LÊ esse status pra exibir, nunca o gera ou recalcula por conta própria.
-// `rascunho` guarda só as edições ainda não salvas nesta visita à tela — ao clicar
-// em "Salvar alterações", elas viram parte de `db.presencas` (persistido junto com
-// o resto do app). `salvarAlteracoes` é o único ponto a trocar por uma chamada de
-// API/serviço quando o backend entrar, sem mexer no resto da tela.
-export function PresencasView({ db, setDb }) {
+// "Desmarcou" não é uma opção aqui: desmarcar uma aula futura é uma ação da Agenda (é lá
+// que mora o vínculo com a reposição) — Presenças só registra o que de fato aconteceu no
+// dia (presença, falta, desmarque de última hora ou studio desmarcou). Se uma aula já
+// estiver "Desmarcou" (definido pela Agenda), o rótulo continua aparecendo certinho aqui
+// (ver StatusPresencaSelect) — só não dá pra escolher esse status a partir desta tela.
+const STATUS_PRESENCAS = AULA_STATUS.filter((s) => s.id !== "desmarcou");
+
+// tela "Presenças": registro do status e do profissional responsável por cada aula do
+// turno — alimenta qualquer outra tela que faça contabilidade dessas aulas (Agenda,
+// Ficha do Aluno, e futuramente Financeiro/Salários), já que edita direto
+// `aula.status`/`aula.profissionalId` em `db.aulas` (fonte única da verdade — ver
+// utils/aulas.js). As edições ficam num rascunho local até "Salvar alterações" — um
+// double check proposital antes de gravar. Pra nunca perder esse rascunho sem querer,
+// a tela avisa o App (`onAlteracoesPendentes`, ver App.jsx) sempre que há algo não
+// salvo, pra confirmar antes de trocar de tela/sair, e também avisa ao fechar a aba.
+export function PresencasView({ db, setDb, onAlteracoesPendentes }) {
   const [dataSelecionada, setDataSelecionada] = useState(toISO(new Date()));
   const [turno, setTurno] = useState("manha");
   const [rascunho, setRascunho] = useState({});
   const [salvando, setSalvando] = useState(false);
   const [salvoRecentemente, setSalvoRecentemente] = useState(false);
 
+  const fisios = db.users.filter((u) => u.papel === "fisio");
   const aulasDoDia = useMemo(() => getAulasDoDia(db, dataSelecionada), [db, dataSelecionada]);
   const { dia: aulasManha, noite: aulasTarde } = useMemo(() => agruparAulasPorPeriodo(aulasDoDia), [aulasDoDia]);
   const aulasDoTurno = turno === "manha" ? aulasManha : aulasTarde;
 
-  // valor exibido: o rascunho local (se essa aula foi tocada nesta visita) sempre
-  // sobrepõe o que já está salvo em db.presencas.
-  function statusAtual(aulaKey) {
-    return aulaKey in rascunho ? rascunho[aulaKey] : db.presencas?.[aulaKey];
+  // valor exibido: o rascunho local (se esse campo dessa aula foi tocado nesta visita)
+  // sempre sobrepõe o que já está salvo na aula.
+  function valorAtual(aula, campo) {
+    const patch = rascunho[aula.id];
+    return patch && campo in patch ? patch[campo] : aula[campo];
   }
 
-  const dirty = useMemo(
-    () => Object.keys(rascunho).some((k) => rascunho[k] !== db.presencas?.[k]),
-    [rascunho, db.presencas]
-  );
-  const registradas = aulasDoTurno.filter((a) => statusAtual(a.key)).length;
+  const dirty = Object.keys(rascunho).length > 0;
+  const registradas = aulasDoTurno.filter((a) => valorAtual(a, "status") !== "agendada").length;
 
-  function alterarStatus(aulaKey, statusId) {
-    setRascunho((prev) => ({ ...prev, [aulaKey]: statusId }));
+  // avisa o App sempre que o rascunho fica sujo/limpo — é o que permite confirmar antes
+  // de trocar de tela ou sair com algo não salvo (ver App.jsx:confirmarSaidaPendente).
+  useEffect(() => {
+    onAlteracoesPendentes?.(dirty);
+  }, [dirty, onAlteracoesPendentes]);
+  useEffect(() => () => onAlteracoesPendentes?.(false), [onAlteracoesPendentes]);
+
+  // fechar/recarregar a aba com alterações pendentes também avisa (navegação fora do
+  // controle do App, o React Router interno não cobre isso).
+  useEffect(() => {
+    function aoFechar(e) {
+      if (!dirty) return;
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", aoFechar);
+    return () => window.removeEventListener("beforeunload", aoFechar);
+  }, [dirty]);
+
+  function alterarCampo(aulaId, campo, valor) {
+    setRascunho((prev) => ({ ...prev, [aulaId]: { ...prev[aulaId], [campo]: valor } }));
   }
 
   function salvarAlteracoes() {
@@ -48,7 +73,10 @@ export function PresencasView({ db, setDb }) {
     // integração futura: chamar aqui o serviço/API de presenças em vez de gravar
     // direto no db compartilhado — o restante da tela não muda.
     setTimeout(() => {
-      setDb((prev) => ({ ...prev, presencas: { ...prev.presencas, ...rascunho } }));
+      setDb((prev) => ({
+        ...prev,
+        aulas: prev.aulas.map((a) => (a.id in rascunho ? { ...a, ...rascunho[a.id] } : a)),
+      }));
       setRascunho({});
       setSalvando(false);
       setSalvoRecentemente(true);
@@ -58,7 +86,7 @@ export function PresencasView({ db, setDb }) {
 
   return (
     <div className="ss-fade">
-      <SectionTitle subtitle="Registre rapidamente o status de cada aula do turno.">Presenças</SectionTitle>
+      <SectionTitle subtitle="Registre o status e o fisioterapeuta responsável por cada aula do turno, e confirme em Salvar alterações.">Presenças</SectionTitle>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 16, flexWrap: "wrap" }}>
         <input
@@ -97,7 +125,7 @@ export function PresencasView({ db, setDb }) {
                     <span>Horário</span>
                     <span>Aluno</span>
                     <span>Modalidade</span>
-                    <span>Professor</span>
+                    <span>Profissional</span>
                     <span>Status</span>
                   </div>
                   {aulasDoTurno.map((a) => (
@@ -109,8 +137,16 @@ export function PresencasView({ db, setDb }) {
                       <span className="ss-mono" style={{ fontSize: 12.5, fontWeight: 700, color: C.ink }}>{a.horario}</span>
                       <span style={{ fontSize: 13, fontWeight: 600, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.alunoNome}</span>
                       <span style={{ fontSize: 12.5, color: C.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.modalidade}</span>
-                      <span style={{ fontSize: 12.5, color: C.inkSoft, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.instrutor || "—"}</span>
-                      <StatusPresencaSelect value={statusAtual(a.key)} onChange={(statusId) => alterarStatus(a.key, statusId)} placeholder="Pendente" />
+                      <select
+                        className="ss-input"
+                        style={{ ...inputStyle, padding: "6px 8px", fontSize: 12.5 }}
+                        value={valorAtual(a, "profissionalId") || ""}
+                        onChange={(e) => alterarCampo(a.id, "profissionalId", e.target.value || null)}
+                      >
+                        <option value="">Sem fisio</option>
+                        {fisios.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                      </select>
+                      <StatusPresencaSelect value={valorAtual(a, "status")} options={STATUS_PRESENCAS} onChange={(statusId) => alterarCampo(a.id, "status", statusId)} />
                     </div>
                   ))}
                 </div>

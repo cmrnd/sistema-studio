@@ -6,6 +6,7 @@ import { MESES } from "../../constants";
 import { toISO } from "../../utils/date";
 import { formatMoney } from "../../utils/format";
 import { uid } from "../../utils/id";
+import { getNomePlano } from "../../utils/planos";
 
 // tela "Financeiro": sub-abas de Pagamentos e Resumo geral
 export function FinanceiroView({ db, setDb }) {
@@ -17,17 +18,17 @@ export function FinanceiroView({ db, setDb }) {
   const [mes, setMes] = useState(mesAtual);
   const [ano, setAno] = useState(anoAtual);
 
-  const contratosAtivos = db.contratos.filter((c) => c.status === "ativo");
+  const planosAtivos = db.planos.filter((p) => p.status === "ativo");
 
   // --- dados da aba Pagamentos ---
-  const linhas = contratosAtivos.map((c) => {
-    const aluno = db.alunos.find((a) => a.id === c.alunoId);
-    const pagamento = db.pagamentos.find((p) => p.alunoId === c.alunoId && p.mes === mes && p.ano === ano);
-    return { contrato: c, aluno, pagamento };
+  const linhas = planosAtivos.map((p) => {
+    const aluno = db.alunos.find((a) => a.id === p.alunoId);
+    const pagamento = db.pagamentos.find((pg) => pg.alunoId === p.alunoId && pg.mes === mes && pg.ano === ano);
+    return { plano: p, aluno, pagamento };
   });
 
-  const totalPago = linhas.reduce((acc, l) => acc + (l.pagamento?.status === "pago" ? (l.pagamento.valor ?? l.contrato.valorMensal) : 0), 0);
-  const totalPendente = linhas.reduce((acc, l) => acc + (l.pagamento?.status !== "pago" ? (l.pagamento?.valor ?? l.contrato.valorMensal) : 0), 0);
+  const totalPago = linhas.reduce((acc, l) => acc + (l.pagamento?.status === "pago" ? (l.pagamento.valor ?? l.plano.valorMensal) : 0), 0);
+  const totalPendente = linhas.reduce((acc, l) => acc + (l.pagamento?.status !== "pago" ? (l.pagamento?.valor ?? l.plano.valorMensal) : 0), 0);
 
   function atualizarPagamento(alunoId, valorPadrao, patch) {
     setDb((prev) => {
@@ -41,18 +42,18 @@ export function FinanceiroView({ db, setDb }) {
   }
 
   // --- dados da aba Resumo ---
-  // contratos ativos sem pagamento "pago" no mês atual = contas a vencer
-  const linhasResumoMes = contratosAtivos.map((c) => {
-    const aluno = db.alunos.find((a) => a.id === c.alunoId);
-    const pg = db.pagamentos.find((p) => p.alunoId === c.alunoId && p.mes === mesAtual && p.ano === anoAtual);
-    return { contrato: c, aluno, pagamento: pg };
+  // planos ativos sem pagamento "pago" no mês atual = contas a vencer
+  const linhasResumoMes = planosAtivos.map((p) => {
+    const aluno = db.alunos.find((a) => a.id === p.alunoId);
+    const pg = db.pagamentos.find((pag) => pag.alunoId === p.alunoId && pag.mes === mesAtual && pag.ano === anoAtual);
+    return { plano: p, aluno, pagamento: pg };
   });
   const contasAVencer = linhasResumoMes
     .filter((l) => !l.pagamento || l.pagamento.status !== "pago")
-    .reduce((acc, l) => acc + (l.pagamento?.valor ?? l.contrato.valorMensal), 0);
+    .reduce((acc, l) => acc + (l.pagamento?.valor ?? l.plano.valorMensal), 0);
 
-  // receita recorrente esperada todo mês (soma dos contratos ativos)
-  const receitaMensalEsperada = contratosAtivos.reduce((acc, c) => acc + c.valorMensal, 0);
+  // receita recorrente esperada todo mês (soma dos planos ativos)
+  const receitaMensalEsperada = planosAtivos.reduce((acc, p) => acc + p.valorMensal, 0);
 
   // total pendente: todos os registros de pagamento com status pendente
   const totalPendenteGeral = db.pagamentos
@@ -103,7 +104,7 @@ export function FinanceiroView({ db, setDb }) {
 
           <Card style={{ padding: 0, overflow: "hidden", marginBottom: 16 }}>
             {linhas.length === 0 ? (
-              <div style={{ padding: 20 }}><EmptyState icon={DollarSign} text="Nenhum contrato ativo para cobrar." /></div>
+              <div style={{ padding: 20 }}><EmptyState icon={DollarSign} text="Nenhum plano ativo para cobrar." /></div>
             ) : (
               // colunas de largura fixa (valor/status/forma) não cabem numa tela de
               // celular ao lado do nome do aluno — em vez de espremer ou cortar,
@@ -117,24 +118,24 @@ export function FinanceiroView({ db, setDb }) {
                     <div style={{ width: 140 }}>FORMA / DATA</div>
                   </div>
                   {linhas.map((l, idx) => {
-                    const valorAtual = l.pagamento?.valor ?? l.contrato.valorMensal;
+                    const valorAtual = l.pagamento?.valor ?? l.plano.valorMensal;
                     const statusAtual = l.pagamento?.status || "pendente";
                     return (
-                      <div key={l.contrato.id} style={{ display: "flex", alignItems: "center", padding: "10px 16px", borderBottom: idx < linhas.length - 1 ? `1px solid ${C.borderSoft}` : "none" }}>
+                      <div key={l.plano.id} style={{ display: "flex", alignItems: "center", padding: "10px 16px", borderBottom: idx < linhas.length - 1 ? `1px solid ${C.borderSoft}` : "none" }}>
                         <div style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{l.aluno?.nome || "—"}</div>
                         <div style={{ width: 110 }}>
                           <input
                             type="number" className="ss-mono"
                             style={{ ...inputStyle, padding: "5px 8px", fontSize: 12.5, width: 90 }}
                             value={valorAtual}
-                            onChange={(e) => atualizarPagamento(l.aluno.id, l.contrato.valorMensal, { valor: Number(e.target.value) })}
+                            onChange={(e) => atualizarPagamento(l.aluno.id, l.plano.valorMensal, { valor: Number(e.target.value) })}
                           />
                         </div>
                         <div style={{ width: 130 }}>
                           <select
                             style={{ ...inputStyle, padding: "5px 8px", fontSize: 12.5, width: 110 }}
                             value={statusAtual}
-                            onChange={(e) => atualizarPagamento(l.aluno.id, l.contrato.valorMensal, { status: e.target.value, dataPagamento: e.target.value === "pago" ? toISO(new Date()) : null })}
+                            onChange={(e) => atualizarPagamento(l.aluno.id, l.plano.valorMensal, { status: e.target.value, dataPagamento: e.target.value === "pago" ? toISO(new Date()) : null })}
                           >
                             <option value="pendente">Pendente</option>
                             <option value="pago">Pago</option>
@@ -145,7 +146,7 @@ export function FinanceiroView({ db, setDb }) {
                             placeholder="Pix, cartão..."
                             style={{ ...inputStyle, padding: "5px 8px", fontSize: 12 }}
                             value={l.pagamento?.formaPagamento || ""}
-                            onChange={(e) => atualizarPagamento(l.aluno.id, l.contrato.valorMensal, { formaPagamento: e.target.value })}
+                            onChange={(e) => atualizarPagamento(l.aluno.id, l.plano.valorMensal, { formaPagamento: e.target.value })}
                           />
                         </div>
                       </div>
@@ -224,13 +225,13 @@ export function FinanceiroView({ db, setDb }) {
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
                 {pendentesMesAtual.map((l) => (
-                  <div key={l.contrato.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: C.bg, borderRadius: 9, borderLeft: `3px solid ${C.accent}` }}>
+                  <div key={l.plano.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", background: C.bg, borderRadius: 9, borderLeft: `3px solid ${C.accent}` }}>
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{l.aluno?.nome || "—"}</div>
-                      <div style={{ fontSize: 11.5, color: C.inkSoft }}>{l.contrato.planoNome}</div>
+                      <div style={{ fontSize: 11.5, color: C.inkSoft }}>{getNomePlano(l.plano)}</div>
                     </div>
                     <span className="ss-mono" style={{ fontSize: 13, fontWeight: 700, color: C.accent }}>
-                      {formatMoney(l.pagamento?.valor ?? l.contrato.valorMensal)}
+                      {formatMoney(l.pagamento?.valor ?? l.plano.valorMensal)}
                     </span>
                   </div>
                 ))}

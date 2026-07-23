@@ -1,12 +1,10 @@
 import { C } from "../../theme";
-import { PRESENCA_STATUS } from "../../constants";
+import { AULA_STATUS } from "../../constants";
 
-// etiqueta colorida de status de aula (Presença/Falta/Desmarcou/.../Pendente) —
-// usa sempre as MESMAS cores em toda a aplicação (Agenda, Presenças, Relatórios),
-// porque a tela Presenças é a fonte única da verdade pro status de cada aula.
-// `options` deixa outras telas estenderem o vocabulário (ex.: Relatórios soma
-// "Reposição" via STATUS_RELATORIO) sem duplicar as cores base.
-export function PresencaStatusBadge({ status, options = PRESENCA_STATUS }) {
+// etiqueta colorida de status de uma aula (Agendada/Presença/Falta/Desmarcou/...) —
+// usa sempre as MESMAS cores em toda a aplicação (Agenda, Presenças, Ficha do Aluno),
+// porque `aula.status` é a fonte única da verdade (ver utils/aulas.js).
+export function PresencaStatusBadge({ status, options = AULA_STATUS }) {
   const cfg = options.find((s) => s.id === status) || { label: "Pendente", color: C.inkSoft, bg: C.borderSoft };
   return (
     <span

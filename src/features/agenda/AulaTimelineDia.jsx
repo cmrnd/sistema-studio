@@ -1,58 +1,38 @@
 import { useState } from "react";
-import { Edit2, Plus, GripVertical } from "lucide-react";
+import { Edit2, GripVertical, CalendarDays } from "lucide-react";
 import { C } from "../../theme";
-import { StatusBadge, PresencaStatusBadge, EmptyState } from "../../components/ui";
-import { HORARIOS_TURNO } from "../../constants";
+import { Badge, EmptyState, PresencaStatusBadge } from "../../components/ui";
+import { HORARIOS_TURNO, AULA_STATUS } from "../../constants";
 import { formatDateBR } from "../../utils/date";
 import { agruparAulasPorPeriodo } from "../../utils/agenda";
 import { getStatusDaAula } from "../../utils/statusDia";
 import { CAPACIDADE_MAXIMA_HORARIO, horarioLotadoEmAulas } from "../../utils/ocupacao";
-import { CalendarDays } from "lucide-react";
 
 // bloco de uma aula dentro do agrupamento de um horário; todas as aulas do mesmo
 // horário pertencem ao mesmo grid e dividem a linha lado a lado (eventos simultâneos,
-// como no Google Agenda) — nunca quebram pra uma "lista" vertical. aula "fixa" abre
-// uma nova ocorrência ao clicar; desmarcada/reposição abrem edição.
+// como no Google Agenda) — nunca quebram pra uma "lista" vertical. Clicar em qualquer
+// bloco abre a edição da aula (status, profissional, observação e reposição).
 //
-// a cor da borda e o badge de status vêm de `presencaStatus` (registrado na tela
-// Presenças, fonte única da verdade) — não da estrutura própria da Agenda
-// (fixa/desmarcada/reposição). Cada aula mostra UM único status principal — nunca
-// "Pendente" (ou qualquer status de presença) ao lado de outro rótulo concorrente.
-// Por isso o StatusBadge de "Desmarcada" não aparece mais: assim que uma aula é
-// desmarcada na Agenda, ela já sincroniza um status de presença real (Desmarcou/
-// Studio Desmarcou — ver AgendaView.salvarOcorrencia), que é estritamente mais
-// específico e substitui o rótulo genérico. "Reposição"/"Horário alterado"
-// continuam aparecendo à parte, porque não são status de presença — são
-// informação de AGENDAMENTO sobre uma aula futura.
-function BlocoAula({ a, onNovaOcorrencia, onEditar, onIniciarArraste, onFinalizarArraste }) {
-  const statusPresenca = getStatusDaAula(a);
-  const cor = statusPresenca?.color || C.border;
-  const editavel = a.status === "desmarcada" || a.status === "reposicao";
-  // só dá pra arrastar uma aula "ativa" de hoje (fixa ou já movida no próprio dia)
-  // que ainda não teve presença registrada — mesma regra de "presença trava
-  // edição" usada no modal (ver OcorrenciaModal.jsx): não faz sentido mover uma
-  // aula já concluída, nem uma que já é desmarque/reposição (essas têm seus
-  // próprios fluxos via modal).
-  const podeArrastar = (a.status === "fixa" || a.status === "horario_alterado") && a.presencaStatus !== "presenca";
+// a cor da borda e o badge de status vêm direto de `a.status` (cada aula é um registro
+// real — ver utils/aulas.js), sempre presente (toda aula nasce "agendada").
+function BlocoAula({ a, onEditar, onIniciarArraste, onFinalizarArraste }) {
+  const statusAula = getStatusDaAula(a);
+  const cor = statusAula?.color || C.border;
+  const ehReposicao = !!a.origemAulaId;
+  // só dá pra arrastar uma aula ainda "agendada" (sem status definitivo registrado) —
+  // não faz sentido mover uma aula já concluída/desmarcada de horário.
+  const podeArrastar = a.status === "agendada";
   const titulo = [
-    // "obs" é o motivo do cancelamento (registrado na aula original); "obsReposicao"
-    // é a observação própria da reposição — vocabulários separados, ver OcorrenciaModal.
-    a.status !== "reposicao" ? a.obs : null,
-    a.status === "reposicao" && a.origemData ? `vindo de ${formatDateBR(a.origemData)}` : null,
-    a.status === "reposicao" && a.obsReposicao ? a.obsReposicao : null,
-    // a própria aula original desmarcada carrega novaData quando também virou uma
-    // reposição — mostra pra onde foi, já que ela continua aqui na data de origem.
-    a.status === "desmarcada" && a.novaData ? `reposição em ${formatDateBR(a.novaData)}${a.novoHorario ? " " + a.novoHorario : ""}` : null,
-    a.status === "horario_alterado" ? `originalmente às ${a.horarioOriginal}` : null,
-    a.fisioterapeutaNome ? `fisio: ${a.fisioterapeutaNome}` : null,
-    // dica explícita: sem isso, nada no card indica que dá pra arrastar (o
-    // ícone de "alça" abaixo é discreto e passa despercebido no hover).
+    a.observacao || null,
+    ehReposicao && a.origemData ? `reposição da aula de ${formatDateBR(a.origemData)}` : null,
+    a.reposicaoData ? `reposição em ${formatDateBR(a.reposicaoData)}${a.reposicaoHorario ? " " + a.reposicaoHorario : ""}` : null,
+    a.profissionalNome ? `profissional: ${a.profissionalNome}` : null,
     podeArrastar ? "arraste para mudar o horário de hoje" : null,
   ].filter(Boolean).join(" · ") || undefined;
 
   return (
     <div
-      onClick={() => (editavel ? onEditar(a) : onNovaOcorrencia(a))}
+      onClick={() => onEditar(a)}
       title={titulo}
       className="ss-bloco-aula"
       draggable={podeArrastar}
@@ -73,41 +53,38 @@ function BlocoAula({ a, onNovaOcorrencia, onEditar, onIniciarArraste, onFinaliza
           <div style={{ fontSize: 10.5, color: C.inkSoft, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.modalidade}</div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0, marginTop: 2 }}>
-          {/* alça de arraste: único indício visual de que o card pode ser movido
-              pra outro horário do dia — sem isso, nada sugere que dá pra arrastar. */}
           {podeArrastar && <GripVertical size={12} color={C.inkSoft} style={{ cursor: "grab" }} />}
-          {editavel ? <Edit2 size={11} color={C.inkSoft} /> : <Plus size={11} color={C.inkSoft} />}
+          <Edit2 size={11} color={C.inkSoft} />
         </div>
       </div>
       <div style={{ marginTop: 4, display: "flex", flexWrap: "wrap", gap: 4 }}>
-        <PresencaStatusBadge status={a.presencaStatus} />
-        {(a.status === "reposicao" || a.status === "horario_alterado") && <StatusBadge status={a.status} />}
+        <PresencaStatusBadge status={a.status} options={AULA_STATUS} />
+        {ehReposicao && <Badge tone="accent">Reposição</Badge>}
       </div>
-      {a.status === "desmarcada" && a.novaData && (
+      {a.reposicaoData && (
         <div style={{ fontSize: 10, color: C.accentDark, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          → reposição em {formatDateBR(a.novaData)} {a.novoHorario}
+          → reposição em {formatDateBR(a.reposicaoData)} {a.reposicaoHorario}
         </div>
       )}
-      {a.status === "horario_alterado" && (
-        <div style={{ fontSize: 10, color: C.accentDark, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          originalmente às {a.horarioOriginal}
+      {ehReposicao && a.origemData && (
+        <div style={{ fontSize: 10, color: C.inkSoft, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          de {formatDateBR(a.origemData)}
         </div>
       )}
-      {a.fisioterapeutaNome && (
-        <div style={{ fontSize: 10, color: C.inkSoft, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Fisio: {a.fisioterapeutaNome}</div>
+      {a.profissionalNome && (
+        <div style={{ fontSize: 10, color: C.inkSoft, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Profissional: {a.profissionalNome}</div>
       )}
     </div>
   );
 }
 
 // timeline do dia selecionado na Agenda: uma linha por horário oficial do turno
-// escolhido (+ horários fora da grade), com blocos clicáveis para marcar/editar
-// ocorrências e arrastáveis para mover uma aula (fixa ou já movida) pra outro
-// horário do MESMO dia — sem tocar aulasFixas do aluno (ver
-// utils/ocorrencias.js:aplicarMovimentacaoHorario). O filtro de turno é só
-// visual: reaproveita `agruparAulasPorPeriodo` então nenhuma aula desaparece,
-// só passa a ficar visível no outro turno (inclusive depois de movida).
-export function AulaTimelineDia({ aulas, turno, onNovaOcorrencia, onEditar, onMoverOcorrencia }) {
+// escolhido (+ horários fora da grade), com blocos clicáveis para editar aulas e
+// arrastáveis para mover uma aula ainda "agendada" pra outro horário do MESMO dia (ver
+// utils/aulas.js:moverHorarioMesmoDia). O filtro de turno é só visual: reaproveita
+// `agruparAulasPorPeriodo` então nenhuma aula desaparece, só passa a ficar visível no
+// outro turno (inclusive depois de movida).
+export function AulaTimelineDia({ aulas, turno, onEditar, onMoverAula }) {
   const [itemArrastado, setItemArrastado] = useState(null);
   const [horarioSobrevoado, setHorarioSobrevoado] = useState(null);
   const [erro, setErro] = useState(null);
@@ -118,13 +95,13 @@ export function AulaTimelineDia({ aulas, turno, onNovaOcorrencia, onEditar, onMo
   function soltarEm(h) {
     if (!itemArrastado) return;
     if (h === itemArrastado.horario) { finalizarArraste(); return; }
-    if (horarioLotadoEmAulas(aulas, h, itemArrastado.exceptionKey)) {
+    if (horarioLotadoEmAulas(aulas, h, itemArrastado.id)) {
       setErro(`Esse horário já está lotado (${CAPACIDADE_MAXIMA_HORARIO}/${CAPACIDADE_MAXIMA_HORARIO}) — escolha outro horário.`);
       finalizarArraste();
       setTimeout(() => setErro(null), 3000);
       return;
     }
-    onMoverOcorrencia(itemArrastado, h);
+    onMoverAula(itemArrastado, h);
     finalizarArraste();
   }
 
@@ -149,7 +126,7 @@ export function AulaTimelineDia({ aulas, turno, onNovaOcorrencia, onEditar, onMo
           // destaque da linha só enquanto o usuário arrasta algo: verde se pode
           // soltar aqui, vermelho se esse horário já está lotado.
           const alvoAtual = !!itemArrastado && horarioSobrevoado === h;
-          const lotadoParaArraste = alvoAtual && itemArrastado.horario !== h && horarioLotadoEmAulas(aulas, h, itemArrastado.exceptionKey);
+          const lotadoParaArraste = alvoAtual && itemArrastado.horario !== h && horarioLotadoEmAulas(aulas, h, itemArrastado.id);
           return (
             <div
               key={h}
@@ -171,7 +148,7 @@ export function AulaTimelineDia({ aulas, turno, onNovaOcorrencia, onEditar, onMo
                 <div className="ss-aulas-horario" style={{ flex: 1, minWidth: 0, display: "grid", gridTemplateColumns: `repeat(${aulasDoHorario.length}, minmax(0, 1fr))`, gap: 6 }}>
                   {aulasDoHorario.map((a) => (
                     <BlocoAula
-                      key={a.key} a={a} onNovaOcorrencia={onNovaOcorrencia} onEditar={onEditar}
+                      key={a.key} a={a} onEditar={onEditar}
                       onIniciarArraste={iniciarArraste} onFinalizarArraste={finalizarArraste}
                     />
                   ))}

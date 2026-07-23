@@ -30,7 +30,7 @@ export function LoginScreen({ users }) {
         <div style={{ textAlign: "center", marginBottom: 26 }}>
           <img src={logo} alt="Logo Juliana Barros" style={{ width: 46, height: 46, borderRadius: 12, margin: "0 auto 12px", display: "block", objectFit: "cover" }} />
           <h1 className="ss-display" style={{ fontSize: 21, fontWeight: 700, color: C.ink, margin: 0 }}>Sistema do Studio</h1>
-          <p style={{ fontSize: 13, color: C.inkSoft, marginTop: 4 }}>Agenda, alunos, fisio, contratos e financeiro</p>
+          <p style={{ fontSize: 13, color: C.inkSoft, marginTop: 4 }}>Agenda, alunos, fisio, planos e financeiro</p>
         </div>
 
         <Card>

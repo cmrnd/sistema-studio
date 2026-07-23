@@ -1,20 +1,22 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, Cake, CalendarClock, Sun, Moon } from "lucide-react";
 import { C } from "../../theme";
-import { Card, Badge, StatusBadge, EmptyState, SegmentedControl } from "../../components/ui";
+import { Card, Badge, EmptyState, SegmentedControl, PresencaStatusBadge } from "../../components/ui";
 import { HORARIOS_DIA, HORARIOS_NOITE, TURNOS } from "../../constants";
 import { toISO, formatDateBR, getProximoFeriado } from "../../utils/date";
 import { getAulasDoDia, getAniversariantesHoje, agruparAulasPorPeriodo } from "../../utils/agenda";
+import { getStatusDaAula } from "../../utils/statusDia";
 
 // bloco de uma aula dentro de uma linha de horário da timeline; várias aulas no
 // mesmo horário dividem a linha lado a lado, como eventos simultâneos no Google Agenda
 function BlocoAula({ a }) {
-  const cor = a.status === "desmarcada" ? C.danger : a.status === "reposicao" ? C.accent : C.sage;
+  const statusAula = getStatusDaAula(a);
+  const cor = statusAula?.color || C.sage;
   return (
     <div style={{ flex: "1 0 110px", minWidth: 0, padding: "6px 9px", borderRadius: 8, background: C.bg, borderLeft: `3px solid ${cor}` }}>
       <div style={{ fontSize: 12, fontWeight: 700, color: C.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.alunoNome}</div>
       <div style={{ fontSize: 10.5, color: C.inkSoft, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.modalidade}</div>
-      {a.status !== "fixa" && <div style={{ marginTop: 3 }}><StatusBadge status={a.status} /></div>}
+      {a.status !== "agendada" && <div style={{ marginTop: 3 }}><PresencaStatusBadge status={a.status} /></div>}
     </div>
   );
 }

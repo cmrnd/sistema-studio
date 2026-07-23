@@ -12,7 +12,7 @@ import { AgendaView } from "./features/agenda/AgendaView";
 import { PresencasView } from "./features/presencas/PresencasView";
 import { AlunosView } from "./features/alunos/AlunosView";
 import { FisioView } from "./features/fisio/FisioView";
-import { ContratosView } from "./features/contratos/ContratosView";
+import { PlanosView } from "./features/planos/PlanosView";
 import { FinanceiroView } from "./features/financeiro/FinanceiroView";
 
 // decide qual tela mostrar: carregando -> login -> app principal
@@ -22,15 +22,31 @@ function AppShell() {
   const [view, setView] = useState("inicio");
   const [sidebarRecolhida, setSidebarRecolhida] = useState(false);
   const [menuMobileAberto, setMenuMobileAberto] = useState(false);
+  // Presenças avisa aqui quando tem rascunho não salvo (ver PresencasView.jsx) — evita
+  // perder essas alterações silenciosamente ao trocar de tela ou sair, sem precisar de
+  // um roteador de verdade pra isso.
+  const [presencasNaoSalvas, setPresencasNaoSalvas] = useState(false);
 
   if (!loaded || !db) return <LoadingScreen />;
   if (!loggedUser) return <LoginScreen users={db.users} />;
+
+  function confirmarSaidaPendente() {
+    return !presencasNaoSalvas || window.confirm("Você tem alterações não salvas em Presenças. Deseja sair mesmo assim?");
+  }
+  function mudarView(novaView) {
+    if (novaView !== view && !confirmarSaidaPendente()) return;
+    setView(novaView);
+  }
+  function sair() {
+    if (!confirmarSaidaPendente()) return;
+    logout();
+  }
 
   return (
     <div className="ss-body" style={{ display: "flex", minHeight: "100vh", background: C.bg }}>
       <GlobalStyle />
       <Sidebar
-        loggedUser={loggedUser} view={view} setView={setView} onLogout={logout}
+        loggedUser={loggedUser} view={view} setView={mudarView} onLogout={sair}
         collapsed={sidebarRecolhida} onToggleCollapsed={() => setSidebarRecolhida((c) => !c)}
         mobileAberto={menuMobileAberto} onFecharMobile={() => setMenuMobileAberto(false)}
       />
@@ -46,10 +62,10 @@ function AppShell() {
         </button>
         {view === "inicio" && <Dashboard db={db} loggedUser={loggedUser} />}
         {view === "agenda" && <AgendaView db={db} setDb={setDb} />}
-        {view === "presencas" && <PresencasView db={db} setDb={setDb} />}
+        {view === "presencas" && <PresencasView db={db} setDb={setDb} onAlteracoesPendentes={setPresencasNaoSalvas} />}
         {view === "alunos" && <AlunosView db={db} setDb={setDb} />}
         {view === "fisio" && <FisioView db={db} setDb={setDb} loggedUser={loggedUser} />}
-        {view === "contratos" && <ContratosView db={db} setDb={setDb} />}
+        {view === "planos" && <PlanosView db={db} setDb={setDb} />}
         {view === "financeiro" && <FinanceiroView db={db} setDb={setDb} />}
       </main>
     </div>

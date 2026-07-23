@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { loadDb, saveDb } from "../services/dbService";
+import { garantirAulasGeradas } from "../utils/aulas";
 
 const DbContext = createContext(null);
 
@@ -13,7 +14,11 @@ export function DbProvider({ children }) {
     let mounted = true;
     loadDb().then((data) => {
       if (mounted) {
-        setDb(data);
+        // reabastece aqui (não só na hora de salvar um plano) como rede de segurança —
+        // garante que todo plano ativo tenha suas aulas geradas mesmo que tenha
+        // entrado no db por outra via (seed, futura importação) sem elas
+        // (ver utils/aulas.js:garantirAulasGeradas). Idempotente: não duplica nada.
+        setDb(garantirAulasGeradas(data));
         setLoaded(true);
       }
     });

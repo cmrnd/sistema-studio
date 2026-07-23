@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Copy, Check, ClipboardList } from "lucide-react";
 import { C } from "../../theme";
 import { Modal, Button, EmptyState, PresencaStatusBadge, Indicador } from "../../components/ui";
+import { AULA_STATUS } from "../../constants";
 import { formatDateBR } from "../../utils/date";
-import { getRelatorioPlano, gerarTextoRelatorioPlano, STATUS_RELATORIO } from "../../utils/relatorio";
+import { getRelatorioPlano, gerarTextoRelatorioPlano } from "../../utils/relatorio";
 
 function LinhaResumo({ label, valor }) {
   return (
@@ -18,9 +19,9 @@ function LinhaResumo({ label, valor }) {
 // reunindo dados/plano/histórico num só lugar. Monta tudo a partir de
 // getRelatorioPlano (ver utils/relatorio.js) — quando existir backend, só essa
 // função precisa trocar para uma chamada real de API.
-export function RelatorioPlanoModal({ aluno, contrato, onClose }) {
+export function RelatorioPlanoModal({ aluno, plano: planoSelecionado, db, onClose }) {
   const [copiado, setCopiado] = useState(false);
-  const relatorio = getRelatorioPlano(aluno, contrato);
+  const relatorio = getRelatorioPlano(aluno, planoSelecionado, db);
   const { plano, resumo, historico, contagens } = relatorio;
 
   function copiarRelatorio() {
@@ -56,12 +57,15 @@ export function RelatorioPlanoModal({ aluno, contrato, onClose }) {
             <div key={h.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 10px", background: C.bg, borderRadius: 8 }}>
               <div style={{ minWidth: 0 }}>
                 <span className="ss-mono" style={{ fontSize: 12, fontWeight: 600 }}>{formatDateBR(h.data)}{h.horario ? ` · ${h.horario}` : ""}</span>
-                {h.status === "reposicao" && h.novaData && (
+                {h.origemData && (
+                  <span className="ss-mono" style={{ fontSize: 11.5, color: C.inkSoft }}> · reposição de {formatDateBR(h.origemData)}</span>
+                )}
+                {h.novaData && (
                   <span className="ss-mono" style={{ fontSize: 11.5, color: C.inkSoft }}> → {formatDateBR(h.novaData)} {h.novoHorario}</span>
                 )}
                 {h.motivo && <div style={{ fontSize: 11.5, color: C.inkSoft, marginTop: 2 }}>{h.motivo}</div>}
               </div>
-              <PresencaStatusBadge status={h.status} options={STATUS_RELATORIO} />
+              <PresencaStatusBadge status={h.status} options={AULA_STATUS} />
             </div>
           ))}
         </div>

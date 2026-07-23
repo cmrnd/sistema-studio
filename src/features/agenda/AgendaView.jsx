@@ -1,24 +1,32 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { C } from "../../theme";
 import { Card, Button, SectionTitle, SegmentedControl } from "../../components/ui";
-import { DIAS_SEMANA_ABREV, MESES, TURNOS, PRESENCA_STATUS } from "../../constants";
+import { DIAS_SEMANA_ABREV, MESES, TURNOS, AULA_STATUS } from "../../constants";
 import { pad, toISO, formatDateBR, diasNoMes } from "../../utils/date";
 import { getAulasDoDia } from "../../utils/agenda";
 import { getStatusPrioritarioDoDia } from "../../utils/statusDia";
-import { aplicarOcorrencia, aplicarMovimentacaoHorario } from "../../utils/ocorrencias";
+import { atualizarAula, criarReposicao, moverHorarioMesmoDia, desmarcarAulas } from "../../utils/aulas";
 import { OcorrenciaModal } from "./OcorrenciaModal";
 import { AulaTimelineDia } from "./AulaTimelineDia";
+import { BuscarOcorrenciaModal } from "./BuscarOcorrenciaModal";
+import { AgendarReposicaoModal } from "../alunos/AgendarReposicaoModal";
 
-// tela "Agenda": calendário mensal + lista de aulas do dia selecionado
+// tela "Agenda": calendário mensal + lista de aulas do dia selecionado — cada aula já é
+// um registro real gerado a partir do contrato (ver utils/aulas.js); a Agenda só edita
+// (status, profissional, observação, reposição) e nunca cria uma aula do zero. O botão
+// "+ ocorrência" busca um aluno e resolve as duas ações que dependem de achar a aula
+// certa sem navegar dia a dia pelo calendário: desmarcar (uma ou várias aulas futuras)
+// e reposição (agendar a nova data de uma aula já desmarcada) — ver
+// BuscarOcorrenciaModal.jsx.
 export function AgendaView({ db, setDb }) {
   const hoje = new Date();
   const [ano, setAno] = useState(hoje.getFullYear());
   const [mes, setMes] = useState(hoje.getMonth());
   const [diaSelecionado, setDiaSelecionado] = useState(toISO(hoje));
-  const [modalAberto, setModalAberto] = useState(false);
   const [itemEditando, setItemEditando] = useState(null);
-  const [preSelecionado, setPreSelecionado] = useState(null);
+  const [buscaAberta, setBuscaAberta] = useState(false);
+  const [aulaParaReposicao, setAulaParaReposicao] = useState(null);
   const [turno, setTurno] = useState("manha");
 
   const hojeISO = toISO(hoje);
@@ -42,51 +50,47 @@ export function AgendaView({ db, setDb }) {
   }
 
   const aulasDoDiaSelecionado = contagemPorDia[diaSelecionado] || [];
-  // aulas fixas de hoje: usadas só pra resolver/desambiguar o horário do fluxo
-  // de Desmarcar — Reposição não depende mais de haver aula fixa no dia
-  // selecionado (ver utils/ocorrencias.js e OcorrenciaModal.jsx). Inclui
-  // "horario_alterado" porque uma aula já movida no dia (drag-and-drop)
-  // continua sendo a aula de hoje daquele aluno, só em outro horário.
-  const aulasFixasDoDia = aulasDoDiaSelecionado.filter((a) => a.status === "fixa" || a.status === "horario_alterado");
   const fisios = db.users.filter((u) => u.papel === "fisio");
 
-  function salvarOcorrencia(payload) {
-    setDb((prev) => aplicarOcorrencia(prev, payload));
-    setModalAberto(false);
+  function salvarAula(patch) {
+    setDb((prev) => atualizarAula(prev, itemEditando.id, patch));
     setItemEditando(null);
-    setPreSelecionado(null);
   }
 
-  // drag-and-drop: mover uma ocorrência pra outro horário do mesmo dia (ver
-  // utils/ocorrencias.js) — nunca toca aulasFixas do aluno.
-  function moverOcorrencia(aula, novoHorario) {
-    setDb((prev) => aplicarMovimentacaoHorario(prev, {
-      exceptionKey: aula.exceptionKey, horarioOriginal: aula.horarioOriginal, novoHorario,
-    }));
-  }
-
-  // clique num bloco "fixa" da timeline: abre o modal já com esse aluno/horário
-  // selecionados, sem cair no modo de edição (o dropdown continua trocável).
-  function abrirNovaOcorrencia(aula) {
-    setPreSelecionado({
-      alunoId: aula.alunoId, horario: aula.horario, responsavelFisioPadrao: aula.responsavelFisioPadrao,
-      key: aula.key, presencaStatus: aula.presencaStatus,
-    });
-    setModalAberto(true);
-  }
-
-  // exceção administrativa: remove o status de Presença já registrado pra essa
-  // aula, liberando de novo a opção de desmarcar/reagendar (ver regra de negócio
-  // em OcorrenciaModal — presença registrada trava reposição até essa remoção).
-  function limparPresenca(aulaKey) {
-    setDb((prev) => {
-      const presencas = { ...prev.presencas };
-      delete presencas[aulaKey];
-      return { ...prev, presencas };
-    });
-    setModalAberto(false);
+  function agendarReposicao(payload) {
+    setDb((prev) => criarReposicao(prev, { origemAulaId: itemEditando.id, ...payload }));
     setItemEditando(null);
-    setPreSelecionado(null);
+  }
+
+  // drag-and-drop: mover uma aula pra outro horário do mesmo dia (ver utils/aulas.js)
+  function moverAula(aula, novoHorario) {
+    setDb((prev) => moverHorarioMesmoDia(prev, aula.id, novoHorario));
+  }
+
+  // "Desmarcar" (ver BuscarOcorrenciaModal.jsx) — desmarca de uma vez uma ou várias
+  // aulas selecionadas; cada uma continua independente, a reposição de cada uma é
+  // agendada depois, individualmente.
+  function desmarcarAulasDaBusca(aulaIds) {
+    setDb((prev) => desmarcarAulas(prev, aulaIds));
+    setBuscaAberta(false);
+  }
+
+  // "Reposição" (ver BuscarOcorrenciaModal.jsx) — aula já desmarcada encontrada pela
+  // busca: abre direto o AgendarReposicaoModal (sem passar pelo OcorrenciaModal, já
+  // que a única ação que faz sentido aqui é marcar a nova data). Também move o
+  // calendário pro dia dessa aula, pra fazer sentido visualmente depois de fechar.
+  function abrirReposicaoDaBusca(aula) {
+    const [anoAula, mesAula] = aula.data.split("-").map(Number);
+    setAno(anoAula);
+    setMes(mesAula - 1);
+    setDiaSelecionado(aula.data);
+    setAulaParaReposicao(aula);
+    setBuscaAberta(false);
+  }
+
+  function salvarReposicaoDaBusca(payload) {
+    setDb((prev) => criarReposicao(prev, { origemAulaId: aulaParaReposicao.id, ...payload }));
+    setAulaParaReposicao(null);
   }
 
   const celulas = [];
@@ -103,7 +107,10 @@ export function AgendaView({ db, setDb }) {
           <span className="ss-display" style={{ fontSize: 15.5, fontWeight: 700, minWidth: 150, textAlign: "center" }}>{MESES[mes]} {ano}</span>
           <button onClick={() => mudarMes(1)} style={{ border: `1px solid ${C.border}`, background: "#fff", borderRadius: 8, padding: 6, cursor: "pointer" }}><ChevronRight size={16} /></button>
         </div>
-        <Button variant="secondary" onClick={() => { setMes(hoje.getMonth()); setAno(hoje.getFullYear()); setDiaSelecionado(hojeISO); }}>Hoje</Button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <Button variant="secondary" icon={Search} onClick={() => setBuscaAberta(true)}>+ ocorrência</Button>
+          <Button variant="secondary" onClick={() => { setMes(hoje.getMonth()); setAno(hoje.getFullYear()); setDiaSelecionado(hojeISO); }}>Hoje</Button>
+        </div>
       </div>
 
       {/* calendário cresce até um teto confortável; a largura extra (ex: com a sidebar
@@ -150,7 +157,7 @@ export function AgendaView({ db, setDb }) {
           {/* legenda discreta: mesmas cores dos status usados na tela Presenças,
               reaproveitadas aqui pra manter uma identidade visual única no sistema. */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 12px", marginTop: 12, paddingTop: 10, borderTop: `1px solid ${C.borderSoft}` }}>
-            {[...PRESENCA_STATUS, { id: "pendente", label: "Pendente", color: C.border }].map((s) => (
+            {AULA_STATUS.map((s) => (
               <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 5 }}>
                 <span style={{ width: 7, height: 7, borderRadius: "50%", background: s.color, flexShrink: 0 }} />
                 <span style={{ fontSize: 10.5, color: C.inkSoft }}>{s.label}</span>
@@ -167,53 +174,36 @@ export function AgendaView({ db, setDb }) {
                 <SegmentedControl options={TURNOS} value={turno} onChange={setTurno} />
               </div>
             </div>
-            <button onClick={() => { setPreSelecionado(null); setModalAberto(true); }} style={{ background: "none", border: "none", color: C.accent, cursor: "pointer", fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 4 }}>
-              <Plus size={13} /> ocorrência
-            </button>
           </div>
-          <AulaTimelineDia aulas={aulasDoDiaSelecionado} turno={turno} onNovaOcorrencia={abrirNovaOcorrencia} onEditar={setItemEditando} onMoverOcorrencia={moverOcorrencia} />
+          <AulaTimelineDia aulas={aulasDoDiaSelecionado} turno={turno} onEditar={setItemEditando} onMoverAula={moverAula} />
         </Card>
       </div>
 
-      {(modalAberto || itemEditando) && (
+      {itemEditando && (
         <OcorrenciaModal
-          data={itemEditando ? (itemEditando.origemData || diaSelecionado) : diaSelecionado}
-          aulasFixasDoDia={aulasFixasDoDia}
-          initial={itemEditando ? {
-            key: itemEditando.key,
-            exceptionKey: itemEditando.exceptionKey,
-            alunoId: itemEditando.alunoId,
-            alunoNome: itemEditando.alunoNome,
-            horario: itemEditando.horarioOriginal,
-            // a aula original desmarcada carrega novaData quando já gerou uma
-            // reposição — é esse sinal (e não mais um status "remanejada" à parte)
-            // que diz que a exceção por trás dela é do tipo "reposicao".
-            tipo: (itemEditando.status === "reposicao" || itemEditando.novaData) ? "reposicao" : "desmarcada",
-            obs: itemEditando.obs || "",
-            obsReposicao: itemEditando.obsReposicao || "",
-            novaData: itemEditando.novaData || "",
-            novoHorario: (itemEditando.status === "reposicao" || itemEditando.novaData) ? itemEditando.novoHorario : "",
-            fisioterapeutaId: itemEditando.fisioterapeutaId || "",
-            // trava a opção "Reposição" no modal: essa ocorrência já é (ou já foi)
-            // uma reposição, então não pode gerar outra — só resta desmarcar.
-            origemReposicao: !!itemEditando.origemReposicao,
-            // reposição avulsa (sem aula de origem, ver utils/ocorrencias.js): o
-            // modal trava o toggle de tipo em "Reposição" e só libera os campos
-            // de reagendamento, já que não existe "virar Desmarcar" sem origem.
-            avulsa: !!itemEditando.avulsa,
-            // status oficial registrado na tela Presenças (fonte única da verdade) —
-            // "presenca" trava reposição/desmarque, exceto pela exceção administrativa.
-            presencaStatus: itemEditando.presencaStatus || null,
-            // quem desmarcou (aluno/studio) — sincronizado automaticamente pra
-            // db.presencas ao salvar (ver AgendaView.salvarOcorrencia).
-            motivoDesmarque: itemEditando.motivoDesmarque || "desmarcou",
-          } : null}
-          preSelecionado={preSelecionado}
+          aula={itemEditando}
           fisios={fisios}
           db={db}
-          onClose={() => { setModalAberto(false); setItemEditando(null); setPreSelecionado(null); }}
-          onSave={salvarOcorrencia}
-          onLimparPresenca={limparPresenca}
+          onClose={() => setItemEditando(null)}
+          onSalvar={salvarAula}
+          onAgendarReposicao={agendarReposicao}
+        />
+      )}
+
+      {buscaAberta && (
+        <BuscarOcorrenciaModal
+          db={db}
+          onClose={() => setBuscaAberta(false)}
+          onAbrirReposicao={abrirReposicaoDaBusca}
+          onDesmarcarAulas={desmarcarAulasDaBusca}
+        />
+      )}
+
+      {aulaParaReposicao && (
+        <AgendarReposicaoModal
+          aula={aulaParaReposicao} fisios={fisios} db={db}
+          onClose={() => setAulaParaReposicao(null)}
+          onSave={salvarReposicaoDaBusca}
         />
       )}
     </div>

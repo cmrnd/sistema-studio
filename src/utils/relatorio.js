@@ -1,62 +1,58 @@
-import { PRESENCA_STATUS } from "../constants";
+import { AULA_STATUS } from "../constants";
 import { formatDateBR } from "./date";
+import { getNomePlano } from "./planos";
 
-// combina os status de presença (Presença/Falta/Desmarcou/...) com "Reposição" —
-// que vem do histórico de reposições/desmarques da Agenda, não da tela Presenças —
-// num único vocabulário de exibição pro relatório do plano.
-export const STATUS_RELATORIO = [
-  ...PRESENCA_STATUS,
-  { id: "reposicao", label: "Reposição", color: "#1D7A74", bg: "#DCEEEC" },
-];
+// monta o resumo estruturado de um plano de um aluno, direto de `db.aulas` (fonte
+// única da verdade — ver utils/aulas.js): cada aula do plano vira uma linha do
+// histórico, e os totais são contagens reais, não mais estimativas. Pensado pra virar
+// uma consulta real (ex.: relatorioService.getPlano(planoId)) quando existir backend —
+// por isso já devolve o formato pronto pra tela.
+export function getRelatorioPlano(aluno, plano, db) {
+  const aulasPlano = plano
+    ? [...db.aulas].filter((a) => a.planoId === plano.id).sort((a, b) => a.data.localeCompare(b.data))
+    : [];
 
-// monta o resumo estruturado do plano atual de um aluno, a partir do que já existe
-// no sistema (aluno + contrato ativo). Pensado pra virar uma consulta real (ex.:
-// relatorioService.getPlanoAtual(alunoId)) quando existir backend — por isso já
-// devolve o formato pronto pra tela, com os totais calculados aqui, não espalhados
-// pelo componente.
-//
-// Presença/falta e a duração exata do plano (aulas realizadas/restantes) ainda não
-// têm uma fonte de dados persistida no sistema — a tela Presenças hoje só guarda o
-// status em memória (ver comentário em PresencasView.jsx), não no banco — por isso
-// esses campos vêm como `null` em vez de um número inventado, até essa integração
-// existir. Desmarques e reposições já são reais: vêm do histórico do aluno.
-export function getRelatorioPlano(aluno, contrato) {
-  const historico = [...(aluno.historicoReposicoes || [])]
-    .sort((a, b) => a.data.localeCompare(b.data))
-    .map((h) => ({
-      id: h.id,
-      data: h.data,
-      // entradas antigas (seed ou registradas antes desta versão) podem não ter
-      // o horário salvo — nesse caso a tela mostra "—" em vez de quebrar.
-      horario: h.horario || null,
-      status: h.tipo === "reposicao" ? "reposicao" : "desmarcou",
-      motivo: h.obs || null,
-      novaData: h.tipo === "reposicao" ? h.novaData : null,
-      novoHorario: h.tipo === "reposicao" ? h.novoHorario : null,
-    }));
+  const historico = aulasPlano.map((a) => {
+    // reposição vinculada a esta aula (quando ela foi desmarcada e já foi reagendada) e,
+    // no sentido contrário, a aula de origem (quando esta própria linha É a reposição).
+    const reposicao = a.reposicaoId ? db.aulas.find((r) => r.id === a.reposicaoId) : null;
+    const origem = a.origemAulaId ? db.aulas.find((o) => o.id === a.origemAulaId) : null;
+    return {
+      id: a.id,
+      data: a.data,
+      horario: a.horario || null,
+      status: a.status,
+      motivo: a.observacao || null,
+      origemData: origem?.data || null,
+      novaData: reposicao?.data || null,
+      novoHorario: reposicao?.horario || null,
+    };
+  });
+
+  const contagens = {
+    presencas: aulasPlano.filter((a) => a.status === "presenca").length,
+    faltas: aulasPlano.filter((a) => a.status === "falta").length,
+    desmarques: aulasPlano.filter((a) => a.status === "desmarcou").length,
+    desmarquesUltimaHora: aulasPlano.filter((a) => a.status === "desmarcou_ultima_hora").length,
+    studioDesmarcou: aulasPlano.filter((a) => a.status === "studio_desmarcou").length,
+    reposicoes: aulasPlano.filter((a) => !!a.origemAulaId).length,
+    aulasDisponiveis: aulasPlano.filter((a) => a.status === "agendada").length,
+  };
 
   return {
     aluno: { nome: aluno.nome },
     plano: {
-      nome: contrato?.planoNome ?? null,
-      dataInicio: contrato?.dataInicio ?? null,
-      dataFim: contrato?.dataFim ?? null,
+      nome: plano ? getNomePlano(plano) : null,
+      dataInicio: plano?.dataInicio ?? null,
+      dataFim: plano?.dataFim ?? null,
     },
     resumo: {
-      previstas: contrato?.totalAulas ?? null,
-      realizadas: null,
-      restantes: null,
+      previstas: aulasPlano.length || null,
+      realizadas: plano ? contagens.presencas : null,
+      restantes: plano ? contagens.aulasDisponiveis : null,
     },
     historico,
-    contagens: {
-      presencas: null,
-      faltas: null,
-      desmarques: historico.filter((h) => h.status === "desmarcou").length,
-      desmarquesUltimaHora: null,
-      studioDesmarcou: null,
-      reposicoes: historico.filter((h) => h.status === "reposicao").length,
-      aulasDisponiveis: null,
-    },
+    contagens,
   };
 }
 
@@ -69,12 +65,13 @@ export function gerarTextoRelatorioPlano(relatorio) {
   const { aluno, plano, resumo, historico, contagens } = relatorio;
 
   const linhasHistorico = historico.length === 0
-    ? ["Nenhuma ocorrência registrada no plano atual."]
+    ? ["Nenhuma aula registrada no plano atual."]
     : historico.map((h) => {
-        const label = STATUS_RELATORIO.find((s) => s.id === h.status)?.label || h.status;
+        const label = AULA_STATUS.find((s) => s.id === h.status)?.label || h.status;
         const partes = [`${formatDateBR(h.data)}${h.horario ? ` ${h.horario}` : ""} — ${label}`];
-        if (h.status === "reposicao" && h.novaData) partes.push(`  → remarcada para ${formatDateBR(h.novaData)} ${h.novoHorario || ""}`.trimEnd());
-        if (h.motivo) partes.push(`  Motivo: ${h.motivo}`);
+        if (h.origemData) partes.push(`  Reposição referente à aula de ${formatDateBR(h.origemData)}`);
+        if (h.novaData) partes.push(`  → reposição agendada para ${formatDateBR(h.novaData)} ${h.novoHorario || ""}`.trimEnd());
+        if (h.motivo) partes.push(`  Observação: ${h.motivo}`);
         return partes.join("\n");
       });
 
