@@ -14,14 +14,14 @@ import { CAPACIDADE_MAXIMA_HORARIO, horarioLotadoEmAulas } from "../../utils/ocu
 // bloco abre a edição da aula (status, profissional, observação e reposição).
 //
 // a cor da borda e o badge de status vêm direto de `a.status` (cada aula é um registro
-// real — ver utils/aulas.js), sempre presente (toda aula nasce "agendada").
+// real — ver utils/aulas.js), sempre presente (toda aula nasce "pendente").
 function BlocoAula({ a, onEditar, onIniciarArraste, onFinalizarArraste }) {
   const statusAula = getStatusDaAula(a);
   const cor = statusAula?.color || C.border;
   const ehReposicao = !!a.origemAulaId;
-  // só dá pra arrastar uma aula ainda "agendada" (sem status definitivo registrado) —
+  // só dá pra arrastar uma aula ainda "pendente" (sem status definitivo registrado) —
   // não faz sentido mover uma aula já concluída/desmarcada de horário.
-  const podeArrastar = a.status === "agendada";
+  const podeArrastar = a.status === "pendente";
   const titulo = [
     a.observacao || null,
     ehReposicao && a.origemData ? `reposição da aula de ${formatDateBR(a.origemData)}` : null,
@@ -59,7 +59,7 @@ function BlocoAula({ a, onEditar, onIniciarArraste, onFinalizarArraste }) {
       </div>
       <div style={{ marginTop: 4, display: "flex", flexWrap: "wrap", gap: 4 }}>
         <PresencaStatusBadge status={a.status} options={AULA_STATUS} />
-        {ehReposicao && <Badge tone="accent">Reposição</Badge>}
+        {ehReposicao && <Badge tone="accent">Aula de reposição</Badge>}
       </div>
       {a.reposicaoData && (
         <div style={{ fontSize: 10, color: C.accentDark, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -80,7 +80,7 @@ function BlocoAula({ a, onEditar, onIniciarArraste, onFinalizarArraste }) {
 
 // timeline do dia selecionado na Agenda: uma linha por horário oficial do turno
 // escolhido (+ horários fora da grade), com blocos clicáveis para editar aulas e
-// arrastáveis para mover uma aula ainda "agendada" pra outro horário do MESMO dia (ver
+// arrastáveis para mover uma aula ainda "pendente" pra outro horário do MESMO dia (ver
 // utils/aulas.js:moverHorarioMesmoDia). O filtro de turno é só visual: reaproveita
 // `agruparAulasPorPeriodo` então nenhuma aula desaparece, só passa a ficar visível no
 // outro turno (inclusive depois de movida).

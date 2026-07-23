@@ -13,7 +13,7 @@ export function buildSeed() {
   const dow = hoje.getDay();
   const dowAlt = (dow + 2) % 7;
   // planos começam ~30 dias atrás, pra já existir histórico passado (aulas prováveis
-  // de já terem status registrado) além das futuras "agendada".
+  // de já terem status registrado) além das futuras "pendente".
   const inicioPlano = toISO(new Date(hoje.getTime() - 30 * 86400000));
 
   const alunos = [

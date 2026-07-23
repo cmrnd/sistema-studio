@@ -44,7 +44,7 @@ export function RelatorioPlanoModal({ aluno, plano: planoSelecionado, db, onClos
         <Indicador label="Realizadas" valor={resumo.realizadas} />
         <Indicador label="Restantes" valor={resumo.restantes} />
         <Indicador label="Reposições" valor={contagens.reposicoes} />
-        <Indicador label="Desmarcações" valor={contagens.desmarques} />
+        <Indicador label="Aguardando reposição" valor={contagens.pendentesReposicao} />
         <Indicador label="Faltas" valor={contagens.faltas} />
       </div>
 
@@ -75,9 +75,8 @@ export function RelatorioPlanoModal({ aluno, plano: planoSelecionado, db, onClos
       <div style={{ marginBottom: 18 }}>
         <LinhaResumo label="Presenças" valor={contagens.presencas} />
         <LinhaResumo label="Faltas" valor={contagens.faltas} />
-        <LinhaResumo label="Desmarcações" valor={contagens.desmarques} />
+        <LinhaResumo label="Aguardando reposição" valor={contagens.pendentesReposicao} />
         <LinhaResumo label="Desmarcações de última hora" valor={contagens.desmarquesUltimaHora} />
-        <LinhaResumo label="Studio desmarcou" valor={contagens.studioDesmarcou} />
         <LinhaResumo label="Reposições realizadas" valor={contagens.reposicoes} />
         <LinhaResumo label="Aulas ainda disponíveis" valor={contagens.aulasDisponiveis} />
       </div>

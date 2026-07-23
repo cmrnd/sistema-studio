@@ -4,7 +4,7 @@ import { STATUS_ELEGIVEL_REPOSICAO } from "../constants";
 
 const UM_DIA_MS = 86400000;
 
-// gera uma aula "agendada" para cada data entre o início e o término do plano que caia
+// gera uma aula "pendente" para cada data entre o início e o término do plano que caia
 // em algum dos dias contratados — cada dia pode ter seu próprio horário
 // (`plano.horariosSemana`, ver features/planos/PlanoForm.jsx). É a fonte de todo o
 // histórico de aulas do aluno (ver HistoricoAulasCard.jsx). Todo plano tem `dataFim`
@@ -20,7 +20,7 @@ export function gerarAulasPlano(plano) {
     if (horario) {
       aulas.push({
         id: uid("aula"), alunoId: plano.alunoId, planoId: plano.id,
-        data: toISO(cursor), horario, status: "agendada",
+        data: toISO(cursor), horario, status: "pendente",
         profissionalId: plano.profissionalPadraoId || null, observacao: "",
       });
     }
@@ -55,14 +55,15 @@ export function atualizarAula(db, aulaId, patch) {
   return { ...db, aulas: db.aulas.map((a) => (a.id === aulaId ? { ...a, ...patch } : a)) };
 }
 
-// desmarca várias aulas de uma vez (ver features/agenda/BuscarOcorrenciaModal.jsx,
-// modo "Desmarcar múltiplas aulas") — útil quando um aluno vai ficar ausente por um
-// período (ex.: viagem) e cancelar aula por aula seria repetitivo. Cada aula continua
-// existindo e sendo independente: nada aqui gera reposição automaticamente — cada uma
-// poderá ter a sua própria agendada depois, individualmente (ver criarReposicao).
+// desmarca uma ou várias aulas de uma vez (ver features/agenda/BuscarOcorrenciaModal.jsx,
+// modo "Desmarcar") — útil tanto pra uma única aula quanto quando um aluno vai ficar
+// ausente por um período (ex.: viagem), sem repetir o processo aula por aula. O status
+// vira direto "reposicao": desmarcar já É gerar uma reposição pendente (ver
+// constants.js:AULA_STATUS) — a nova data em si é só marcada depois, individualmente,
+// pelo modo "Reposição" (ver criarReposicao), quando houver disponibilidade.
 export function desmarcarAulas(db, aulaIds) {
   const idsSet = new Set(aulaIds);
-  return { ...db, aulas: db.aulas.map((a) => (idsSet.has(a.id) ? { ...a, status: "desmarcou" } : a)) };
+  return { ...db, aulas: db.aulas.map((a) => (idsSet.has(a.id) ? { ...a, status: "reposicao" } : a)) };
 }
 
 // aula elegível a gerar reposição: status de desmarque, ainda sem reposição vinculada, e
@@ -81,7 +82,7 @@ export function criarReposicao(db, { origemAulaId, novaData, novoHorario, profis
   if (!origem || !podeGerarReposicao(origem)) return db;
   const novaAula = {
     id: uid("aula"), alunoId: origem.alunoId, planoId: origem.planoId,
-    data: novaData, horario: novoHorario, status: "agendada",
+    data: novaData, horario: novoHorario, status: "pendente",
     profissionalId: profissionalId || null, observacao: observacao || "",
     origemAulaId: origem.id,
   };
@@ -94,8 +95,30 @@ export function criarReposicao(db, { origemAulaId, novaData, novoHorario, profis
   };
 }
 
+// true se o aluno já tem qualquer aula no sistema (de qualquer plano, ou uma
+// experimental anterior) — usado pra travar a aula experimental (ver
+// criarAulaExperimental): ela só pode ser a primeira aula do aluno.
+export function alunoTeveAlgumaAula(db, alunoId) {
+  return db.aulas.some((a) => a.alunoId === alunoId);
+}
+
+// cria a aula experimental de um aluno — a única aula que pode ser agendada manualmente
+// na Agenda em vez de vir de um plano (ver features/agenda/BuscarOcorrenciaModal.jsx,
+// modo "Aula Experimental"): quando alguém chega no Studio pedindo informação, é
+// oferecida uma aula avulsa pra conhecer o Pilates antes de fechar um plano. Não tem
+// `planoId` porque ainda não existe nenhum plano nesse momento — o chamador já garante
+// (via alunoTeveAlgumaAula) que essa é a primeira aula do aluno.
+export function criarAulaExperimental(db, { alunoId, data, horario, profissionalId, observacao }) {
+  const novaAula = {
+    id: uid("aula"), alunoId, planoId: null, experimental: true,
+    data, horario, status: "pendente",
+    profissionalId: profissionalId || null, observacao: observacao || "",
+  };
+  return { ...db, aulas: [...db.aulas, novaAula] };
+}
+
 // move uma aula pra outro horário do MESMO dia (drag-and-drop na Agenda) — só se aplica a
-// aulas ainda "agendada" (ver AulaTimelineDia.podeArrastar). Guarda o horário gerado
+// aulas ainda "pendente" (ver AulaTimelineDia.podeArrastar). Guarda o horário gerado
 // originalmente na primeira vez que ela é movida, só para exibição ("originalmente às").
 export function moverHorarioMesmoDia(db, aulaId, novoHorario) {
   return {

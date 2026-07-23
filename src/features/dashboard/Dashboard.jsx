@@ -16,7 +16,7 @@ function BlocoAula({ a }) {
     <div style={{ flex: "1 0 110px", minWidth: 0, padding: "6px 9px", borderRadius: 8, background: C.bg, borderLeft: `3px solid ${cor}` }}>
       <div style={{ fontSize: 12, fontWeight: 700, color: C.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.alunoNome}</div>
       <div style={{ fontSize: 10.5, color: C.inkSoft, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.modalidade}</div>
-      {a.status !== "agendada" && <div style={{ marginTop: 3 }}><PresencaStatusBadge status={a.status} /></div>}
+      {a.status !== "pendente" && <div style={{ marginTop: 3 }}><PresencaStatusBadge status={a.status} /></div>}
     </div>
   );
 }

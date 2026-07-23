@@ -46,8 +46,8 @@ export function FichaAluno({ aluno, planos, fisios = [], db, setDb, onBack, onEd
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8 }}>
           <Indicador label="Aulas previstas" valor={relatorio.resumo.previstas ?? 0} />
-          <Indicador label="Reposições" valor={relatorio.contagens.reposicoes} />
-          <Indicador label="Aulas desmarcadas" valor={relatorio.contagens.desmarques + relatorio.contagens.desmarquesUltimaHora + relatorio.contagens.studioDesmarcou} />
+          <Indicador label="Reposições agendadas" valor={relatorio.contagens.reposicoes} />
+          <Indicador label="Aguardando reposição" valor={relatorio.contagens.pendentesReposicao + relatorio.contagens.desmarquesUltimaHora} />
           <Indicador label="Aulas realizadas" valor={aulasRealizadas} />
           <Indicador label="Saldo do plano" valor={relatorio.contagens.aulasDisponiveis} />
         </div>

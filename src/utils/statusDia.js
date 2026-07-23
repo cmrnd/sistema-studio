@@ -2,12 +2,12 @@ import { AULA_STATUS } from "../constants";
 
 // ordem de prioridade quando um dia tem aulas com mais de um status: o calendário
 // sempre destaca a situação mais importante do dia (ex.: 1 falta entre 3 presenças
-// ainda pinta o dia inteiro como "falta"). "Agendada" não entra aqui — é o estado
-// inicial de toda aula, equivalente ao "pendente" de antes (ver getStatusPrioritarioDoDia).
-export const PRIORIDADE_STATUS_DIA = ["falta", "desmarcou_ultima_hora", "desmarcou", "studio_desmarcou", "presenca"];
+// ainda pinta o dia inteiro como "falta"). "Pendente" não entra aqui — é o estado
+// inicial de toda aula, sem nenhum registro ainda (ver getStatusPrioritarioDoDia).
+export const PRIORIDADE_STATUS_DIA = ["falta", "desmarcou_ultima_hora", "reposicao", "presenca"];
 
 // status (id/label/color) de uma aula, direto de `a.status` — fonte única da verdade,
-// sempre presente (toda aula nasce "agendada").
+// sempre presente (toda aula nasce "pendente").
 export function getStatusDaAula(a) {
   return AULA_STATUS.find((s) => s.id === a.status) || null;
 }

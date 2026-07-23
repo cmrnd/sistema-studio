@@ -22,7 +22,7 @@ export function StatusPresencaSelect({ value, onChange, options = AULA_STATUS, p
   const btnRef = useRef(null);
   const menuRef = useRef(null);
   // se o valor atual não está entre as opções selecionáveis (ex.: Presenças esconde
-  // "Desmarcou" do menu, mas uma aula pode já estar nesse status vindo da Agenda),
+  // "Reposição" do menu, mas uma aula pode já estar nesse status vindo da Agenda),
   // ainda assim mostra o rótulo/cor corretos no botão em vez de aparentar "sem status".
   const atual = options.find((s) => s.id === value) || AULA_STATUS.find((s) => s.id === value);
 

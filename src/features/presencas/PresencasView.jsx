@@ -8,12 +8,12 @@ import { getAulasDoDia, agruparAulasPorPeriodo } from "../../utils/agenda";
 
 const COLUNAS = "56px 1.4fr 1fr 1fr 200px";
 
-// "Desmarcou" não é uma opção aqui: desmarcar uma aula futura é uma ação da Agenda (é lá
+// "Reposição" não é uma opção aqui: desmarcar uma aula futura é uma ação da Agenda (é lá
 // que mora o vínculo com a reposição) — Presenças só registra o que de fato aconteceu no
-// dia (presença, falta, desmarque de última hora ou studio desmarcou). Se uma aula já
-// estiver "Desmarcou" (definido pela Agenda), o rótulo continua aparecendo certinho aqui
-// (ver StatusPresencaSelect) — só não dá pra escolher esse status a partir desta tela.
-const STATUS_PRESENCAS = AULA_STATUS.filter((s) => s.id !== "desmarcou");
+// dia (presença, falta ou desmarque de última hora). Se uma aula já estiver "Reposição"
+// (definido pela Agenda), o rótulo continua aparecendo certinho aqui (ver
+// StatusPresencaSelect) — só não dá pra escolher esse status a partir desta tela.
+const STATUS_PRESENCAS = AULA_STATUS.filter((s) => s.id !== "reposicao");
 
 // tela "Presenças": registro do status e do profissional responsável por cada aula do
 // turno — alimenta qualquer outra tela que faça contabilidade dessas aulas (Agenda,
@@ -43,7 +43,7 @@ export function PresencasView({ db, setDb, onAlteracoesPendentes }) {
   }
 
   const dirty = Object.keys(rascunho).length > 0;
-  const registradas = aulasDoTurno.filter((a) => valorAtual(a, "status") !== "agendada").length;
+  const registradas = aulasDoTurno.filter((a) => valorAtual(a, "status") !== "pendente").length;
 
   // avisa o App sempre que o rascunho fica sujo/limpo — é o que permite confirmar antes
   // de trocar de tela ou sair com algo não salvo (ver App.jsx:confirmarSaidaPendente).

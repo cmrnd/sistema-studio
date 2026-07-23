@@ -6,19 +6,20 @@ import { DIAS_SEMANA_ABREV, MESES, TURNOS, AULA_STATUS } from "../../constants";
 import { pad, toISO, formatDateBR, diasNoMes } from "../../utils/date";
 import { getAulasDoDia } from "../../utils/agenda";
 import { getStatusPrioritarioDoDia } from "../../utils/statusDia";
-import { atualizarAula, criarReposicao, moverHorarioMesmoDia, desmarcarAulas } from "../../utils/aulas";
+import { atualizarAula, criarReposicao, moverHorarioMesmoDia, desmarcarAulas, criarAulaExperimental } from "../../utils/aulas";
 import { OcorrenciaModal } from "./OcorrenciaModal";
 import { AulaTimelineDia } from "./AulaTimelineDia";
 import { BuscarOcorrenciaModal } from "./BuscarOcorrenciaModal";
 import { AgendarReposicaoModal } from "../alunos/AgendarReposicaoModal";
 
 // tela "Agenda": calendário mensal + lista de aulas do dia selecionado — cada aula já é
-// um registro real gerado a partir do contrato (ver utils/aulas.js); a Agenda só edita
-// (status, profissional, observação, reposição) e nunca cria uma aula do zero. O botão
-// "+ ocorrência" busca um aluno e resolve as duas ações que dependem de achar a aula
-// certa sem navegar dia a dia pelo calendário: desmarcar (uma ou várias aulas futuras)
-// e reposição (agendar a nova data de uma aula já desmarcada) — ver
-// BuscarOcorrenciaModal.jsx.
+// um registro real gerado a partir do plano (ver utils/aulas.js); a Agenda edita
+// (status, profissional, observação, reposição) e só cria uma aula do zero no caso
+// especial da aula experimental (aluno sem plano ainda). O botão "+ ocorrência" busca um
+// aluno e resolve as três ações que dependem de achar a aula certa (ou o aluno certo)
+// sem navegar dia a dia pelo calendário: desmarcar (uma ou várias aulas futuras),
+// reposição (agendar a nova data de uma aula já desmarcada) e aula experimental (a
+// primeira aula de alguém sem plano) — ver BuscarOcorrenciaModal.jsx.
 export function AgendaView({ db, setDb }) {
   const hoje = new Date();
   const [ano, setAno] = useState(hoje.getFullYear());
@@ -91,6 +92,15 @@ export function AgendaView({ db, setDb }) {
   function salvarReposicaoDaBusca(payload) {
     setDb((prev) => criarReposicao(prev, { origemAulaId: aulaParaReposicao.id, ...payload }));
     setAulaParaReposicao(null);
+  }
+
+  // "Aula Experimental" (ver BuscarOcorrenciaModal.jsx) — a única aula que pode ser
+  // criada manualmente na Agenda, sem vir de um plano (ver
+  // utils/aulas.js:criarAulaExperimental): pra quem chega no Studio pedindo informação
+  // e ainda não tem plano nenhum.
+  function agendarExperimentalDaBusca(alunoId, { data, horario, profissionalId, observacao }) {
+    setDb((prev) => criarAulaExperimental(prev, { alunoId, data, horario, profissionalId, observacao }));
+    setBuscaAberta(false);
   }
 
   const celulas = [];
@@ -193,9 +203,11 @@ export function AgendaView({ db, setDb }) {
       {buscaAberta && (
         <BuscarOcorrenciaModal
           db={db}
+          fisios={fisios}
           onClose={() => setBuscaAberta(false)}
           onAbrirReposicao={abrirReposicaoDaBusca}
           onDesmarcarAulas={desmarcarAulasDaBusca}
+          onAgendarExperimental={agendarExperimentalDaBusca}
         />
       )}
 

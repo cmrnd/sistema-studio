@@ -47,20 +47,25 @@ export const HORARIOS_TURNO = {
 };
 
 // status possíveis de uma aula (db.aulas[].status), na ordem em que aparecem no menu do
-// botão — "agendada" é o estado inicial de toda aula gerada a partir do contrato, antes
-// de qualquer registro; os demais são os mesmos usados historicamente na tela Presenças.
+// botão — "pendente" é o estado inicial de toda aula gerada a partir do plano: ela já
+// nasce "agendada" na prática (o horário existe desde a criação do plano), então o que
+// esse status realmente significa é "ainda sem status definitivo, aguardando registro na
+// tela Presenças". "Desmarcou" e "Studio Desmarcou" eram dois status separados na Agenda,
+// mas os dois sempre significavam a mesma coisa na prática (a aula não vai acontecer e
+// fica pendente de reposição) — por isso foram unificados num único status "Reposição"
+// (ver features/agenda/OcorrenciaModal.jsx). Os demais (Presença/Falta/Desmarcou Última
+// Hora) continuam exclusivos da tela Presenças.
 export const AULA_STATUS = [
-  { id: "agendada", label: "Agendada", color: "#3B6FA0", bg: "#DDE7F2" },
+  { id: "pendente", label: "Pendente", color: "#3B6FA0", bg: "#DDE7F2" },
   { id: "presenca", label: "Presença", color: "#2E7D32", bg: "#E1F0E1" },
   { id: "falta", label: "Falta", color: "#B3261E", bg: "#FBE4E2" },
-  { id: "desmarcou", label: "Desmarcou", color: "#B26A00", bg: "#FBEBD2" },
+  { id: "reposicao", label: "Reposição", color: "#B26A00", bg: "#FBEBD2" },
   { id: "desmarcou_ultima_hora", label: "Desmarcou Última Hora", color: "#8C1D18", bg: "#F6DAD8" },
-  { id: "studio_desmarcou", label: "Studio Desmarcou", color: "#4A4A4A", bg: "#E7E5E0" },
 ];
 
 // status de aula elegíveis a gerar reposição (ver utils/aulas.js:criarReposicao) —
 // Falta nunca gera reposição (aula simplesmente perdida).
-export const STATUS_ELEGIVEL_REPOSICAO = ["desmarcou", "desmarcou_ultima_hora", "studio_desmarcou"];
+export const STATUS_ELEGIVEL_REPOSICAO = ["reposicao", "desmarcou_ultima_hora"];
 
 // tipos de plano disponíveis no cadastro (ver features/planos/PlanoForm.jsx) — `meses`
 // é usado por utils/planos.js:calcularDataFimPlano pra sugerir a data de término
@@ -126,5 +131,9 @@ export const PAPEL_LABEL = { admin: "Administração", instrutor: "Instrutor(a)"
 // gerado a partir do contrato — ver utils/aulas.js) — mudança incompatível de
 // formato, reseed necessário. v7: renomeia `contratos` para `planos` e formaliza
 // tipo/frequência/horário-por-dia/profissional padrão (ver utils/planos.js);
-// `aula.contratoId` vira `aula.planoId` — reseed necessário.
-export const STORAGE_KEY = "studio_db_v7";
+// `aula.contratoId` vira `aula.planoId` — reseed necessário. v8: unifica os status
+// "desmarcou" e "studio_desmarcou" num único "reposicao" (ver AULA_STATUS) — reseed
+// necessário pra não sobrar aula com status antigo que o app não reconhece mais. v9:
+// renomeia o status "agendada" para "pendente" (mesmo estado, nome mais fiel ao que
+// ele significa: aguardando registro em Presenças) — reseed necessário.
+export const STORAGE_KEY = "studio_db_v9";

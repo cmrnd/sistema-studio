@@ -9,9 +9,10 @@ import { AgendarReposicaoModal } from "../alunos/AgendarReposicaoModal";
 
 // a Agenda cuida só do AGENDAMENTO da aula (agendar/remarcar/desmarcar/repor) — Presença,
 // Falta e Desmarcou Última Hora são status de EXECUÇÃO da aula e só existem na tela
-// Presenças (ver PresencasView.jsx). "Studio Desmarcou" fica aqui porque é uma decisão de
-// agenda (o estúdio cancelando a aula), não um registro do que o aluno fez.
-const STATUS_AGENDA = AULA_STATUS.filter((s) => ["agendada", "desmarcou", "studio_desmarcou"].includes(s.id));
+// Presenças (ver PresencasView.jsx). Desmarcar (seja o aluno ou o próprio Studio que
+// cancelou) já É gerar uma reposição pendente — por isso "Desmarcou" e "Studio
+// Desmarcou" foram unificados num único status "Reposição" (ver constants.js).
+const STATUS_AGENDA = AULA_STATUS.filter((s) => ["pendente", "reposicao"].includes(s.id));
 
 // modal da Agenda: editar o agendamento de uma aula específica (status de agendamento,
 // profissional, observação) e, quando elegível, agendar sua reposição — toda aula já
