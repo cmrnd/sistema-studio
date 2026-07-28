@@ -31,6 +31,17 @@ export function getStatusPlanoExibicao(plano, hojeISO) {
   return "ativo";
 }
 
+// planos ativos cujo término (vencimento) cai dentro do mês vigente, a partir de hoje —
+// pra dar visibilidade de quem precisa renovar em breve (ver getStatusPlanoExibicao).
+// Ordenado do vencimento mais próximo pro mais distante.
+export function getPlanosVencendoNoMes(planos, hojeISO) {
+  const anoMes = hojeISO.slice(0, 7);
+  return planos
+    .filter((p) => getStatusPlanoExibicao(p, hojeISO) === "ativo")
+    .filter((p) => p.dataFim && p.dataFim >= hojeISO && p.dataFim.slice(0, 7) === anoMes)
+    .sort((a, b) => a.dataFim.localeCompare(b.dataFim));
+}
+
 // plano "atual" de um aluno: o mais recente entre os que ainda estão em vigência
 // (status ativo e dataFim >= hoje); se nenhum estiver em vigência (aluno só tem
 // histórico encerrado/cancelado), cai pro plano de início mais recente — assim a aba

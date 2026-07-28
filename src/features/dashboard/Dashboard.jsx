@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, Cake, CalendarClock, Sun, Moon } from "lucide-react";
+import { CalendarDays, Cake, CalendarClock, CalendarX2, Sun, Moon } from "lucide-react";
 import { C } from "../../theme";
 import { Card, Badge, EmptyState, SegmentedControl, PresencaStatusBadge } from "../../components/ui";
 import { HORARIOS_DIA, HORARIOS_NOITE, TURNOS } from "../../constants";
 import { toISO, formatDateBR, getProximoFeriado } from "../../utils/date";
 import { getAulasDoDia, getAniversariantesHoje, agruparAulasPorPeriodo } from "../../utils/agenda";
 import { getStatusDaAula } from "../../utils/statusDia";
+import { getPlanosVencendoNoMes, getNomePlano } from "../../utils/planos";
 
 // bloco de uma aula dentro de uma linha de horário da timeline; várias aulas no
 // mesmo horário dividem a linha lado a lado, como eventos simultâneos no Google Agenda
@@ -62,6 +63,7 @@ export function Dashboard({ db, loggedUser }) {
   const { dia: aulasDia, noite: aulasNoite } = useMemo(() => agruparAulasPorPeriodo(aulasHoje), [aulasHoje]);
   const aniversariantes = useMemo(() => getAniversariantesHoje(db.alunos, hojeISO), [db]);
   const proximoFeriado = useMemo(() => getProximoFeriado(hojeISO), []);
+  const planosVencendo = useMemo(() => getPlanosVencendoNoMes(db.planos, hojeISO), [db]);
   const [turno, setTurno] = useState("manha");
 
   const hojeFormatado = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
@@ -113,6 +115,31 @@ export function Dashboard({ db, loggedUser }) {
                     <div style={{ fontSize: 11.5, color: C.inkSoft }}>completa {a.idade} anos hoje 🎉</div>
                   </div>
                 ))}
+              </div>
+            )}
+          </Card>
+
+          <Card>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
+              <CalendarX2 size={16} color={C.accent} />
+              <h3 className="ss-display" style={{ fontSize: 14.5, fontWeight: 700, margin: 0 }}>Vencimentos do mês</h3>
+            </div>
+            {planosVencendo.length === 0 ? (
+              <EmptyState icon={CalendarX2} text="Nenhum plano vence este mês." />
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {planosVencendo.map((p) => {
+                  const aluno = db.alunos.find((a) => a.id === p.alunoId);
+                  return (
+                    <div key={p.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "9px 10px", borderRadius: 9, background: C.bg }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: C.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{aluno?.nome || "Aluno removido"}</div>
+                        <div style={{ fontSize: 11.5, color: C.inkSoft }}>{getNomePlano(p)}</div>
+                      </div>
+                      <span className="ss-mono" style={{ fontSize: 11.5, fontWeight: 600, color: C.inkSoft, whiteSpace: "nowrap" }}>{formatDateBR(p.dataFim)}</span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </Card>

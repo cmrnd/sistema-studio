@@ -18,7 +18,7 @@ function nomeUsuario(db, userId) {
 // enriquece uma aula "crua" de `db.aulas` com os dados do aluno/reposição pra exibição —
 // usado tanto por getAulasDoDia quanto por qualquer outro lugar que precise abrir uma
 // aula específica fora do contexto "aulas de um dia" (ex.: busca de aluno na Agenda, ver
-// features/agenda/BuscarOcorrenciaModal.jsx).
+// features/agenda/OcorrenciaModal.jsx).
 export function enriquecerAula(db, a) {
   const aluno = db.alunos.find((al) => al.id === a.alunoId);
   const origem = a.origemAulaId ? db.aulas.find((o) => o.id === a.origemAulaId) : null;
@@ -51,10 +51,22 @@ export function getAulasDoDia(db, dateISO) {
 
 // todas as aulas futuras (a partir de hoje) de um aluno, mais recentes primeiro na
 // busca — usado pelo botão "+ ocorrência" da Agenda pra achar rapidamente a aula de um
-// aluno sem precisar navegar dia a dia pelo calendário (ver BuscarOcorrenciaModal.jsx).
+// aluno sem precisar navegar dia a dia pelo calendário (ver OcorrenciaModal.jsx).
 export function getAulasFuturasDoAluno(db, alunoId, hojeISO) {
   return db.aulas
     .filter((a) => a.alunoId === alunoId && a.data >= hojeISO)
+    .map((a) => enriquecerAula(db, a))
+    .sort((a, b) => a.data.localeCompare(b.data) || (a.horario || "").localeCompare(b.horario || ""));
+}
+
+// TODAS as aulas de um aluno (qualquer data, passada ou futura) — usado pra achar aulas
+// elegíveis a reposição na busca por aluno (ver OcorrenciaModal.jsx): a aula "desmarcada"
+// pode ter sido cancelada num dia que já passou (o dia da aula em si já ficou pra trás,
+// só a reposição é que ainda está em aberto), então filtrar por "só futuras" (ver
+// getAulasFuturasDoAluno) esconderia justamente as aulas que mais precisam de reposição.
+export function getAulasDoAluno(db, alunoId) {
+  return db.aulas
+    .filter((a) => a.alunoId === alunoId)
     .map((a) => enriquecerAula(db, a))
     .sort((a, b) => a.data.localeCompare(b.data) || (a.horario || "").localeCompare(b.horario || ""));
 }

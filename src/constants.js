@@ -52,20 +52,25 @@ export const HORARIOS_TURNO = {
 // esse status realmente significa é "ainda sem status definitivo, aguardando registro na
 // tela Presenças". "Desmarcou" e "Studio Desmarcou" eram dois status separados na Agenda,
 // mas os dois sempre significavam a mesma coisa na prática (a aula não vai acontecer e
-// fica pendente de reposição) — por isso foram unificados num único status "Reposição"
-// (ver features/agenda/OcorrenciaModal.jsx). Os demais (Presença/Falta/Desmarcou Última
-// Hora) continuam exclusivos da tela Presenças.
+// fica pendente de reposição) — por isso foram unificados num único status "Desmarcada"
+// (ver features/agenda/OcorrenciaModal.jsx). "Desmarcada" é o estado da aula ORIGINAL
+// enquanto não existir uma reposição agendada pra ela; "Reposição" é o estado da aula NOVA
+// criada quando a reposição é de fato marcada na Agenda (ver utils/aulas.js:criarReposicao)
+// — a origem nunca "vira" reposição, ela só ganha um vínculo (`reposicaoId`) pra a aula nova.
+// Os demais (Presença/Falta/Desmarcou Última Hora) continuam exclusivos da tela Presenças.
 export const AULA_STATUS = [
   { id: "pendente", label: "Pendente", color: "#3B6FA0", bg: "#DDE7F2" },
   { id: "presenca", label: "Presença", color: "#2E7D32", bg: "#E1F0E1" },
   { id: "falta", label: "Falta", color: "#B3261E", bg: "#FBE4E2" },
-  { id: "reposicao", label: "Reposição", color: "#B26A00", bg: "#FBEBD2" },
+  { id: "desmarcada", label: "Desmarcada", color: "#B26A00", bg: "#FBEBD2" },
+  { id: "reposicao", label: "Reposição", color: "#6A4FB2", bg: "#EAE3F7" },
   { id: "desmarcou_ultima_hora", label: "Desmarcou Última Hora", color: "#8C1D18", bg: "#F6DAD8" },
 ];
 
-// status de aula elegíveis a gerar reposição (ver utils/aulas.js:criarReposicao) —
-// Falta nunca gera reposição (aula simplesmente perdida).
-export const STATUS_ELEGIVEL_REPOSICAO = ["reposicao", "desmarcou_ultima_hora"];
+// status de aula elegíveis a gerar reposição (ver utils/aulas.js:criarReposicao) — a
+// aula precisa estar cancelada e ainda sem reposição vinculada; Falta nunca gera
+// reposição (aula simplesmente perdida).
+export const STATUS_ELEGIVEL_REPOSICAO = ["desmarcada", "desmarcou_ultima_hora"];
 
 // tipos de plano disponíveis no cadastro (ver features/planos/PlanoForm.jsx) — `meses`
 // é usado por utils/planos.js:calcularDataFimPlano pra sugerir a data de término
@@ -135,5 +140,9 @@ export const PAPEL_LABEL = { admin: "Administração", instrutor: "Instrutor(a)"
 // "desmarcou" e "studio_desmarcou" num único "reposicao" (ver AULA_STATUS) — reseed
 // necessário pra não sobrar aula com status antigo que o app não reconhece mais. v9:
 // renomeia o status "agendada" para "pendente" (mesmo estado, nome mais fiel ao que
-// ele significa: aguardando registro em Presenças) — reseed necessário.
-export const STORAGE_KEY = "studio_db_v9";
+// ele significa: aguardando registro em Presenças) — reseed necessário. v10: separa o
+// status único "reposicao" em dois — "desmarcada" (aula original cancelada, sem
+// reposição vinculada ainda) e "reposicao" (a aula nova, só quando a reposição é de
+// fato agendada) — reseed necessário pra não sobrar aula com o significado antigo de
+// "reposicao" (cancelada) misturado com o novo (aula de reposição agendada).
+export const STORAGE_KEY = "studio_db_v10";

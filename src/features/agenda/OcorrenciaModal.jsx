@@ -1,112 +1,497 @@
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check, CalendarSearch, Sparkles } from "lucide-react";
 import { C, inputStyle } from "../../theme";
-import { Modal, Field, Button, PresencaStatusBadge } from "../../components/ui";
-import { AULA_STATUS } from "../../constants";
-import { formatDateBR } from "../../utils/date";
-import { podeGerarReposicao } from "../../utils/aulas";
-import { AgendarReposicaoModal } from "../alunos/AgendarReposicaoModal";
+import { Modal, Field, Button, PresencaStatusBadge, SearchSelect, SegmentedControl, EmptyState } from "../../components/ui";
+import { AULA_STATUS, HORARIOS_TURNO } from "../../constants";
+import { formatDateBR, diaSemanaLabel, parseISO, toISO } from "../../utils/date";
+import { getAulasFuturasDoAluno, getAulasDoAluno } from "../../utils/agenda";
+import { podeGerarReposicao, alunoTeveAlgumaAula } from "../../utils/aulas";
+import { CAPACIDADE_MAXIMA_HORARIO, horarioLotadoData } from "../../utils/ocupacao";
+
+const POR_PAGINA = 12;
 
 // a Agenda cuida só do AGENDAMENTO da aula (agendar/remarcar/desmarcar/repor) — Presença,
 // Falta e Desmarcou Última Hora são status de EXECUÇÃO da aula e só existem na tela
 // Presenças (ver PresencasView.jsx). Desmarcar (seja o aluno ou o próprio Studio que
 // cancelou) já É gerar uma reposição pendente — por isso "Desmarcou" e "Studio
-// Desmarcou" foram unificados num único status "Reposição" (ver constants.js).
-const STATUS_AGENDA = AULA_STATUS.filter((s) => ["pendente", "reposicao"].includes(s.id));
+// Desmarcou" foram unificados num único status "Desmarcada" (ver constants.js). Esses
+// dois (Pendente/Desmarcada) são os únicos alternáveis manualmente pelos pills abaixo;
+// "Reposição" é um status à parte, só atribuído automaticamente quando a aula NOVA é
+// criada por criarReposicao (ver renderização de "Status do agendamento" mais abaixo).
+const STATUS_AGENDA = AULA_STATUS.filter((s) => ["pendente", "desmarcada"].includes(s.id));
 
-// modal da Agenda: editar o agendamento de uma aula específica (status de agendamento,
-// profissional, observação) e, quando elegível, agendar sua reposição — toda aula já
-// existe como registro real gerado a partir do plano (ver utils/aulas.js), então não
-// existe mais um fluxo de "criar" ocorrência do zero por aqui.
-export function OcorrenciaModal({ aula, fisios, db, onClose, onSalvar, onAgendarReposicao }) {
-  const [status, setStatus] = useState(aula.status);
-  const [profissionalId, setProfissionalId] = useState(aula.profissionalId || "");
-  const [observacao, setObservacao] = useState(aula.observacao || "");
-  const [reposicaoAberta, setReposicaoAberta] = useState(false);
+// status que só a tela Presenças grava — nunca editável nos pills da Agenda.
+const STATUS_PRESENCAS_OWNED = ["presenca", "falta", "desmarcou_ultima_hora"];
 
-  const ehReposicao = !!aula.origemAulaId;
-  const elegivelReposicao = podeGerarReposicao(aula);
+// hub único de ocorrências da Agenda: reúne num só modal tudo que antes exigia duas
+// janelas empilhadas (editar/desmarcar/repor a partir de um card, ou buscar um aluno e
+// tratar as mesmas ações a partir do botão "+ ocorrência"). O conteúdo troca conforme a
+// ação escolhida no SegmentedControl, sem nunca abrir um segundo <Modal> por cima —
+// nenhuma regra de negócio muda (ver utils/aulas.js), só a organização da experiência.
+//
+// `aula` conhecida (clique num card): ações possíveis são "editar" (status/profissional/
+// observação — sempre), "desmarcar" (só se ainda "pendente") e "reposição" (só se
+// elegível — formulário de nova data direto, sem lista intermediária, já que a aula alvo
+// já é conhecida).
+// `aula` nula (botão "+ ocorrência"): primeiro busca o aluno; depois as ações são
+// "desmarcar" (multi-seleção das aulas futuras "pendente"), "reposição" (lista das aulas
+// elegíveis do aluno — escolher uma revela o mesmo formulário de nova data, inline) e
+// "aula experimental" (só se o aluno ainda não teve nenhuma aula).
+export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarcarAulas, onAgendarReposicao, onAgendarExperimental }) {
+  const hojeISO = toISO(new Date());
+
+  // --- entrada por busca de aluno (só quando não há `aula` pré-selecionada) ---
+  const [alunoId, setAlunoId] = useState("");
+  const [visiveis, setVisiveis] = useState(POR_PAGINA);
+  const [selecionadas, setSelecionadas] = useState(new Set());
+  const [aulaAlvoReposicao, setAulaAlvoReposicao] = useState(null);
+
+  // --- painel "editar" (só quando `aula` é conhecida) ---
+  const [status, setStatus] = useState(aula?.status);
+  const [profissionalId, setProfissionalId] = useState(aula?.profissionalId || "");
+  const [observacao, setObservacao] = useState(aula?.observacao || "");
+
+  // --- painel "desmarcar" (observação da confirmação, quando `aula` é conhecida) ---
+  const [obsDesmarcar, setObsDesmarcar] = useState("");
+
+  // --- painel "reposição" (data/horário/profissional/observação, nos dois fluxos) ---
+  const [novaData, setNovaData] = useState("");
+  const [novoHorario, setNovoHorario] = useState("");
+  const [profissionalReposicao, setProfissionalReposicao] = useState(aula?.profissionalId || "");
+  const [observacaoReposicao, setObservacaoReposicao] = useState("");
+
+  const alunosAtivos = db.alunos.filter((a) => a.status === "ativo");
+  const alunoSelecionado = aula ? db.alunos.find((a) => a.id === aula.alunoId) : alunosAtivos.find((a) => a.id === alunoId);
+
+  const ehReposicao = aula ? !!aula.origemAulaId : false;
+  const elegivelReposicao = aula ? podeGerarReposicao(aula) : false;
   // status já registrado pela tela Presenças (Presença/Falta/Desmarcou Última Hora) —
-  // não é editável por aqui, só exibido como consulta (ver STATUS_AGENDA acima).
-  const statusControladoPorPresencas = !STATUS_AGENDA.some((s) => s.id === aula.status);
+  // não é editável por aqui, só exibido como consulta (ver STATUS_PRESENCAS_OWNED acima).
+  const statusControladoPorPresencas = aula ? STATUS_PRESENCAS_OWNED.includes(aula.status) : false;
+  // "Reposição" também não é editável por pills (só nasce via criarReposicao), mas não é
+  // controlada pela tela Presenças — merece sua própria mensagem no lugar da genérica.
+  const ehStatusReposicao = aula ? aula.status === "reposicao" : false;
 
-  function salvar() {
+  // aulas futuras do aluno, só relevantes no fluxo de busca (sem `aula` pré-selecionada) —
+  // só faz sentido desmarcar uma aula que ainda vai acontecer.
+  const aulasFuturas = !aula && alunoId ? getAulasFuturasDoAluno(db, alunoId, hojeISO) : [];
+  const aulasParaDesmarcar = aulasFuturas.filter((a) => a.status === "pendente");
+  // elegibilidade pra reposição não olha a data da aula original (ela já foi desmarcada,
+  // pode ter sido num dia que já passou) — por isso usa TODAS as aulas do aluno, não só
+  // as futuras (ver utils/agenda.js:getAulasDoAluno).
+  const aulasParaReposicao = (!aula && alunoId ? getAulasDoAluno(db, alunoId) : []).filter(podeGerarReposicao);
+  const jaTeveAula = !aula && alunoId ? alunoTeveAlgumaAula(db, alunoId) : true;
+
+  // opções do menu, calculadas conforme o contexto (aula de um card vs. busca por aluno)
+  const opcoes = aula
+    ? [
+        { id: "editar", label: "Editar" },
+        ...(aula.status === "pendente" ? [{ id: "desmarcar", label: "Desmarcar" }] : []),
+        ...(elegivelReposicao ? [{ id: "reposicao", label: "Reposição" }] : []),
+      ]
+    : [
+        { id: "desmarcar", label: "Desmarcar" },
+        { id: "reposicao", label: "Reposição" },
+        { id: "experimental", label: "Aula Experimental" },
+      ];
+
+  const [acao, setAcao] = useState(aula ? "editar" : "desmarcar");
+
+  function trocarAluno(id) {
+    setAlunoId(id);
+    setAcao("desmarcar");
+    setSelecionadas(new Set());
+    setVisiveis(POR_PAGINA);
+    setAulaAlvoReposicao(null);
+  }
+
+  function trocarAcao(novaAcao) {
+    setAcao(novaAcao);
+    setSelecionadas(new Set());
+    setVisiveis(POR_PAGINA);
+    setAulaAlvoReposicao(null);
+    setNovaData("");
+    setNovoHorario("");
+    setObservacaoReposicao("");
+  }
+
+  function alternarSelecao(aulaId) {
+    setSelecionadas((prev) => {
+      const novo = new Set(prev);
+      if (novo.has(aulaId)) novo.delete(aulaId); else novo.add(aulaId);
+      return novo;
+    });
+  }
+
+  function salvarEdicao() {
     onSalvar({ profissionalId: profissionalId || null, observacao, status });
   }
 
+  function confirmarDesmarque() {
+    if (aula) onDesmarcarAulas([aula.id]);
+    else onDesmarcarAulas([...selecionadas]);
+  }
+
+  const aulaAlvoAtual = aula || aulaAlvoReposicao;
+  const lotado = novaData && novoHorario && horarioLotadoData(db, novaData, novoHorario);
+  const podeSalvarReposicao = aulaAlvoAtual && novaData && novoHorario && !lotado;
+
+  function salvarReposicao() {
+    if (!podeSalvarReposicao) return;
+    onAgendarReposicao({
+      origemAulaId: aulaAlvoAtual.id,
+      novaData,
+      novoHorario,
+      profissionalId: profissionalReposicao || undefined,
+      observacao: observacaoReposicao,
+    });
+  }
+
+  // --- painel "aula experimental" (só no fluxo de busca) ---
+  const [dataExperimental, setDataExperimental] = useState("");
+  const [horarioExperimental, setHorarioExperimental] = useState("");
+  const [profissionalExperimental, setProfissionalExperimental] = useState("");
+  const [observacaoExperimental, setObservacaoExperimental] = useState("");
+  const lotadoExperimental = dataExperimental && horarioExperimental && horarioLotadoData(db, dataExperimental, horarioExperimental);
+  const podeSalvarExperimental = dataExperimental && horarioExperimental && !lotadoExperimental;
+
+  function salvarExperimental() {
+    if (!podeSalvarExperimental) return;
+    onAgendarExperimental(alunoId, {
+      data: dataExperimental,
+      horario: horarioExperimental,
+      profissionalId: profissionalExperimental || undefined,
+      observacao: observacaoExperimental,
+    });
+  }
+
+  const titulo = aula
+    ? `${aula.alunoNome} · ${formatDateBR(aula.data)} ${aula.horario}`
+    : alunoSelecionado
+    ? alunoSelecionado.nome
+    : "Buscar ocorrência";
+
   return (
-    <Modal title={`${aula.alunoNome} · ${formatDateBR(aula.data)} ${aula.horario}`} onClose={onClose}>
-      {ehReposicao && (
-        <div style={{ padding: "10px 12px", background: C.bg, borderRadius: 10, marginBottom: 14, fontSize: 12.5, color: C.inkSoft }}>
-          Reposição referente à aula de {formatDateBR(aula.origemData)}.
-        </div>
+    <Modal title={titulo} onClose={onClose} width={aula ? 480 : 760}>
+      {!aula && !alunoId && (
+        <Field label="Aluno">
+          <SearchSelect
+            value={alunoId}
+            selectedLabel={alunoSelecionado?.nome}
+            onChange={trocarAluno}
+            options={alunosAtivos.map((a) => ({ value: a.id, label: a.nome }))}
+            placeholder="Buscar aluno pelo nome..."
+            emptyText="Nenhum aluno encontrado."
+          />
+        </Field>
       )}
 
-      <Field label="Status do agendamento">
-        {statusControladoPorPresencas ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <PresencaStatusBadge status={aula.status} options={AULA_STATUS} />
-            <span style={{ fontSize: 11.5, color: C.inkSoft }}>Registrado na tela Presenças — não editável por aqui.</span>
+      {(aula || alunoId) && (
+        <>
+          <div style={{ marginBottom: 14, width: aula ? "100%" : 460 }}>
+            <SegmentedControl options={opcoes} value={acao} onChange={trocarAcao} />
           </div>
-        ) : (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {STATUS_AGENDA.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setStatus(s.id)}
-                style={{
-                  padding: "7px 11px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer",
-                  border: `1px solid ${status === s.id ? s.color : C.border}`,
-                  background: status === s.id ? s.bg : "#fff",
-                  color: status === s.id ? s.color : C.ink,
-                }}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </Field>
 
-      <Field label="Profissional responsável">
-        <select className="ss-input" style={inputStyle} value={profissionalId} onChange={(e) => setProfissionalId(e.target.value)}>
-          <option value="">Nenhum</option>
-          {fisios.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
-        </select>
-      </Field>
+          {acao === "editar" && (
+            <>
+              {ehReposicao && (
+                <div style={{ padding: "10px 12px", background: C.bg, borderRadius: 10, marginBottom: 14, fontSize: 12.5, color: C.inkSoft }}>
+                  Reposição referente à aula de {formatDateBR(aula.origemData)}.
+                </div>
+              )}
 
-      <Field label="Observações">
-        <textarea
-          className="ss-input" style={{ ...inputStyle, minHeight: 64, resize: "vertical" }}
-          value={observacao} onChange={(e) => setObservacao(e.target.value)}
-          placeholder="Motivo, combinado com o aluno, etc."
-        />
-      </Field>
+              <Field label="Status do agendamento">
+                {statusControladoPorPresencas ? (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <PresencaStatusBadge status={aula.status} options={AULA_STATUS} />
+                    <span style={{ fontSize: 11.5, color: C.inkSoft }}>Registrado na tela Presenças — não editável por aqui.</span>
+                  </div>
+                ) : ehStatusReposicao ? (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <PresencaStatusBadge status={aula.status} options={AULA_STATUS} />
+                    <span style={{ fontSize: 11.5, color: C.inkSoft }}>Aula de reposição — vira Presença/Falta na tela Presenças quando acontecer.</span>
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {STATUS_AGENDA.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setStatus(s.id)}
+                        style={{
+                          padding: "7px 11px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer",
+                          border: `1px solid ${status === s.id ? s.color : C.border}`,
+                          background: status === s.id ? s.bg : "#fff",
+                          color: status === s.id ? s.color : C.ink,
+                        }}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Field>
 
-      {!ehReposicao && (
-        <div style={{ marginBottom: 14 }}>
-          {aula.reposicaoId ? (
-            <p style={{ fontSize: 12, color: C.accentDark, fontWeight: 600 }}>
-              Reposição já agendada.
-            </p>
-          ) : elegivelReposicao ? (
-            <Button variant="secondary" full onClick={() => setReposicaoAberta(true)}>Agendar reposição</Button>
-          ) : null}
-        </div>
-      )}
+              <Field label="Profissional responsável">
+                <select className="ss-input" style={inputStyle} value={profissionalId} onChange={(e) => setProfissionalId(e.target.value)}>
+                  <option value="">Nenhum</option>
+                  {fisios.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                </select>
+              </Field>
 
-      <div style={{ display: "flex", gap: 8 }}>
-        <Button variant="secondary" onClick={onClose} full>Cancelar</Button>
-        <Button onClick={salvar} icon={Check} full>Salvar</Button>
-      </div>
+              <Field label="Observações">
+                <textarea
+                  className="ss-input" style={{ ...inputStyle, minHeight: 64, resize: "vertical" }}
+                  value={observacao} onChange={(e) => setObservacao(e.target.value)}
+                  placeholder="Motivo, combinado com o aluno, etc."
+                />
+              </Field>
 
-      {reposicaoAberta && (
-        <AgendarReposicaoModal
-          aula={aula} fisios={fisios} db={db}
-          onClose={() => setReposicaoAberta(false)}
-          onSave={(payload) => { onAgendarReposicao(payload); setReposicaoAberta(false); }}
-        />
+              {!ehReposicao && aula.reposicaoId && (
+                <p style={{ fontSize: 12, color: C.accentDark, fontWeight: 600, marginBottom: 14 }}>
+                  Reposição já agendada.
+                </p>
+              )}
+
+              <div style={{ display: "flex", gap: 8 }}>
+                <Button variant="secondary" onClick={onClose} full>Cancelar</Button>
+                <Button onClick={salvarEdicao} icon={Check} full>Salvar</Button>
+              </div>
+            </>
+          )}
+
+          {acao === "desmarcar" && aula && (
+            <>
+              <div style={{ padding: "14px 16px", background: C.bg, borderRadius: 10, marginBottom: 14 }}>
+                <p style={{ fontSize: 12.5, color: C.ink, margin: "0 0 12px" }}>
+                  Desmarcar a aula de {aula.alunoNome} em {formatDateBR(aula.data)} às {aula.horario}. A reposição pode ser agendada depois, quando quiser.
+                </p>
+                <Field label="Observações">
+                  <textarea
+                    className="ss-input" style={{ ...inputStyle, minHeight: 64, resize: "vertical" }}
+                    value={obsDesmarcar} onChange={(e) => setObsDesmarcar(e.target.value)}
+                    placeholder="Motivo, combinado com o aluno, etc."
+                  />
+                </Field>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <Button variant="secondary" onClick={onClose} full>Cancelar</Button>
+                <Button onClick={confirmarDesmarque} icon={Check} full>Desmarcar</Button>
+              </div>
+            </>
+          )}
+
+          {acao === "desmarcar" && !aula && (
+            aulasParaDesmarcar.length === 0 ? (
+              <EmptyState icon={CalendarSearch} text="Este aluno não tem aulas futuras agendadas pra desmarcar." />
+            ) : (
+              <>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                  <span style={{ fontSize: 12, color: C.inkSoft }}>{selecionadas.size} de {aulasParaDesmarcar.length} selecionada(s)</span>
+                  <div style={{ display: "flex", gap: 14 }}>
+                    <button type="button" onClick={() => setSelecionadas(new Set(aulasParaDesmarcar.map((a) => a.id)))} style={{ background: "none", border: "none", color: C.accent, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+                      Selecionar todas
+                    </button>
+                    <button type="button" onClick={() => setSelecionadas(new Set())} style={{ background: "none", border: "none", color: C.inkSoft, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+                      Limpar
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                  {aulasParaDesmarcar.slice(0, visiveis).map((a) => (
+                    <label
+                      key={a.id}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 9, cursor: "pointer",
+                        border: `1px solid ${selecionadas.has(a.id) ? C.accent : C.borderSoft}`,
+                        background: selecionadas.has(a.id) ? C.accentSoft : C.bg,
+                      }}
+                    >
+                      <input type="checkbox" checked={selecionadas.has(a.id)} onChange={() => alternarSelecao(a.id)} />
+                      <span className="ss-mono" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                        {formatDateBR(a.data)} · {a.horario}
+                        <span style={{ fontWeight: 500, color: C.inkSoft }}> · {diaSemanaLabel(parseISO(a.data).getDay())}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+
+                {aulasParaDesmarcar.length - visiveis > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setVisiveis((v) => v + POR_PAGINA)}
+                    style={{ display: "block", margin: "14px auto 0", background: "none", border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 18px", color: C.inkSoft, fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
+                  >
+                    Mostrar mais {Math.min(POR_PAGINA, aulasParaDesmarcar.length - visiveis)}
+                  </button>
+                )}
+
+                <div style={{ marginTop: 16 }}>
+                  <Button icon={Check} full disabled={selecionadas.size === 0} onClick={confirmarDesmarque}>
+                    Desmarcar {selecionadas.size > 0 ? selecionadas.size : ""} aula{selecionadas.size === 1 ? "" : "s"} selecionada{selecionadas.size === 1 ? "" : "s"}
+                  </Button>
+                </div>
+              </>
+            )
+          )}
+
+          {acao === "reposicao" && !aula && !aulaAlvoReposicao && (
+            aulasParaReposicao.length === 0 ? (
+              <EmptyState icon={CalendarSearch} text="Não há aulas disponíveis para reposição." />
+            ) : (
+              <>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                  {aulasParaReposicao.slice(0, visiveis).map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => setAulaAlvoReposicao(a)}
+                      className="ss-row"
+                      style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, textAlign: "left", padding: "10px 12px", borderRadius: 9, border: `1px solid ${C.borderSoft}`, background: C.bg, cursor: "pointer", width: "100%" }}
+                    >
+                      <span className="ss-mono" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                        {formatDateBR(a.data)} · {a.horario}
+                        <span style={{ fontWeight: 500, color: C.inkSoft }}> · {diaSemanaLabel(parseISO(a.data).getDay())}</span>
+                      </span>
+                      <PresencaStatusBadge status={a.status} options={AULA_STATUS} />
+                    </button>
+                  ))}
+                </div>
+
+                {aulasParaReposicao.length - visiveis > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setVisiveis((v) => v + POR_PAGINA)}
+                    style={{ display: "block", margin: "14px auto 0", background: "none", border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 18px", color: C.inkSoft, fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
+                  >
+                    Mostrar mais {Math.min(POR_PAGINA, aulasParaReposicao.length - visiveis)}
+                  </button>
+                )}
+              </>
+            )
+          )}
+
+          {acao === "reposicao" && aulaAlvoAtual && (
+            <>
+              {!aula && (
+                <div style={{ padding: "10px 12px", background: C.bg, borderRadius: 10, marginBottom: 14, fontSize: 12.5, color: C.inkSoft, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span>Agendando reposição da aula de {formatDateBR(aulaAlvoReposicao.data)} · {aulaAlvoReposicao.horario}.</span>
+                  <button type="button" onClick={() => setAulaAlvoReposicao(null)} style={{ background: "none", border: "none", color: C.accent, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+                    Trocar
+                  </button>
+                </div>
+              )}
+              <div className="ss-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 14px" }}>
+                <Field label="Nova data">
+                  <input type="date" className="ss-input" style={inputStyle} value={novaData} onChange={(e) => setNovaData(e.target.value)} />
+                </Field>
+                <Field label="Novo horário">
+                  <select
+                    className="ss-input"
+                    style={{ ...inputStyle, borderColor: lotado ? C.danger : undefined }}
+                    value={novoHorario}
+                    onChange={(e) => setNovoHorario(e.target.value)}
+                  >
+                    <option value="">Selecionar...</option>
+                    <optgroup label="Manhã">
+                      {HORARIOS_TURNO.manha.map((h) => {
+                        const cheio = h !== novoHorario && novaData && horarioLotadoData(db, novaData, h);
+                        return <option key={h} value={h} disabled={cheio}>{h}{cheio ? " (lotado)" : ""}</option>;
+                      })}
+                    </optgroup>
+                    <optgroup label="Tarde / Noite">
+                      {HORARIOS_TURNO.tarde.map((h) => {
+                        const cheio = h !== novoHorario && novaData && horarioLotadoData(db, novaData, h);
+                        return <option key={h} value={h} disabled={cheio}>{h}{cheio ? " (lotado)" : ""}</option>;
+                      })}
+                    </optgroup>
+                  </select>
+                  {lotado && (
+                    <p style={{ fontSize: 11, color: C.danger, marginTop: 4 }}>
+                      Esse horário já está lotado ({CAPACIDADE_MAXIMA_HORARIO}/{CAPACIDADE_MAXIMA_HORARIO}) nessa data — escolha outro dia ou horário.
+                    </p>
+                  )}
+                </Field>
+              </div>
+              <Field label="Profissional responsável">
+                <select className="ss-input" style={inputStyle} value={profissionalReposicao} onChange={(e) => setProfissionalReposicao(e.target.value)}>
+                  <option value="">Nenhum</option>
+                  {fisios.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                </select>
+              </Field>
+              <Field label="Observações">
+                <textarea
+                  className="ss-input" style={{ ...inputStyle, minHeight: 64, resize: "vertical" }}
+                  value={observacaoReposicao} onChange={(e) => setObservacaoReposicao(e.target.value)}
+                  placeholder="Observações sobre a reposição, se necessário."
+                />
+              </Field>
+              <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+                <Button variant="secondary" onClick={onClose} full>Cancelar</Button>
+                <Button onClick={salvarReposicao} icon={Check} full disabled={!podeSalvarReposicao}>Salvar</Button>
+              </div>
+            </>
+          )}
+
+          {acao === "experimental" && !aula && (
+            jaTeveAula ? (
+              <EmptyState icon={CalendarSearch} text="Este aluno já tem aulas registradas — a aula experimental só pode ser a primeira aula dele." />
+            ) : (
+              <>
+                <div className="ss-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 14px" }}>
+                  <Field label="Data">
+                    <input type="date" className="ss-input" style={inputStyle} value={dataExperimental} onChange={(e) => setDataExperimental(e.target.value)} />
+                  </Field>
+                  <Field label="Horário">
+                    <select
+                      className="ss-input"
+                      style={{ ...inputStyle, borderColor: lotadoExperimental ? C.danger : undefined }}
+                      value={horarioExperimental}
+                      onChange={(e) => setHorarioExperimental(e.target.value)}
+                    >
+                      <option value="">Selecionar...</option>
+                      <optgroup label="Manhã">
+                        {HORARIOS_TURNO.manha.map((h) => {
+                          const cheio = h !== horarioExperimental && dataExperimental && horarioLotadoData(db, dataExperimental, h);
+                          return <option key={h} value={h} disabled={cheio}>{h}{cheio ? " (lotado)" : ""}</option>;
+                        })}
+                      </optgroup>
+                      <optgroup label="Tarde / Noite">
+                        {HORARIOS_TURNO.tarde.map((h) => {
+                          const cheio = h !== horarioExperimental && dataExperimental && horarioLotadoData(db, dataExperimental, h);
+                          return <option key={h} value={h} disabled={cheio}>{h}{cheio ? " (lotado)" : ""}</option>;
+                        })}
+                      </optgroup>
+                    </select>
+                    {lotadoExperimental && (
+                      <p style={{ fontSize: 11, color: C.danger, marginTop: 4 }}>
+                        Esse horário já está lotado ({CAPACIDADE_MAXIMA_HORARIO}/{CAPACIDADE_MAXIMA_HORARIO}) nessa data — escolha outro dia ou horário.
+                      </p>
+                    )}
+                  </Field>
+                </div>
+                <Field label="Profissional responsável">
+                  <select className="ss-input" style={inputStyle} value={profissionalExperimental} onChange={(e) => setProfissionalExperimental(e.target.value)}>
+                    <option value="">Nenhum</option>
+                    {fisios.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                  </select>
+                </Field>
+                <Field label="Observações">
+                  <textarea
+                    className="ss-input" style={{ ...inputStyle, minHeight: 64, resize: "vertical" }}
+                    value={observacaoExperimental} onChange={(e) => setObservacaoExperimental(e.target.value)}
+                    placeholder="Combinado com o aluno, restrições, etc."
+                  />
+                </Field>
+                <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+                  <Button variant="secondary" onClick={onClose} full>Cancelar</Button>
+                  <Button onClick={salvarExperimental} icon={Sparkles} full disabled={!podeSalvarExperimental}>Agendar aula experimental</Button>
+                </div>
+              </>
+            )
+          )}
+        </>
       )}
     </Modal>
   );

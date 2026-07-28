@@ -8,12 +8,13 @@ import { getAulasDoDia, agruparAulasPorPeriodo } from "../../utils/agenda";
 
 const COLUNAS = "56px 1.4fr 1fr 1fr 200px";
 
-// "Reposição" não é uma opção aqui: desmarcar uma aula futura é uma ação da Agenda (é lá
-// que mora o vínculo com a reposição) — Presenças só registra o que de fato aconteceu no
-// dia (presença, falta ou desmarque de última hora). Se uma aula já estiver "Reposição"
-// (definido pela Agenda), o rótulo continua aparecendo certinho aqui (ver
-// StatusPresencaSelect) — só não dá pra escolher esse status a partir desta tela.
-const STATUS_PRESENCAS = AULA_STATUS.filter((s) => s.id !== "reposicao");
+// "Desmarcada" e "Reposição" não são opções aqui: desmarcar uma aula futura e agendar a
+// reposição são ações da Agenda (é lá que mora o vínculo entre as duas) — Presenças só
+// registra o que de fato aconteceu no dia (presença, falta ou desmarque de última hora).
+// Se uma aula já estiver "Desmarcada" ou "Reposição" (definido pela Agenda), o rótulo
+// continua aparecendo certinho aqui (ver StatusPresencaSelect) — só não dá pra escolher
+// esses status a partir desta tela.
+const STATUS_PRESENCAS = AULA_STATUS.filter((s) => !["desmarcada", "reposicao"].includes(s.id));
 
 // tela "Presenças": registro do status e do profissional responsável por cada aula do
 // turno — alimenta qualquer outra tela que faça contabilidade dessas aulas (Agenda,

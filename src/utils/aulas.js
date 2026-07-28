@@ -55,15 +55,15 @@ export function atualizarAula(db, aulaId, patch) {
   return { ...db, aulas: db.aulas.map((a) => (a.id === aulaId ? { ...a, ...patch } : a)) };
 }
 
-// desmarca uma ou várias aulas de uma vez (ver features/agenda/BuscarOcorrenciaModal.jsx,
-// modo "Desmarcar") — útil tanto pra uma única aula quanto quando um aluno vai ficar
+// desmarca uma ou várias aulas de uma vez (ver features/agenda/OcorrenciaModal.jsx,
+// ação "Desmarcar") — útil tanto pra uma única aula quanto quando um aluno vai ficar
 // ausente por um período (ex.: viagem), sem repetir o processo aula por aula. O status
-// vira direto "reposicao": desmarcar já É gerar uma reposição pendente (ver
-// constants.js:AULA_STATUS) — a nova data em si é só marcada depois, individualmente,
-// pelo modo "Reposição" (ver criarReposicao), quando houver disponibilidade.
+// vira "desmarcada" e continua assim até a reposição ser de fato agendada (ver
+// criarReposicao) — só a aula NOVA criada ali nasce com status "Reposição"; a original
+// nunca muda de status, só ganha o vínculo `reposicaoId`.
 export function desmarcarAulas(db, aulaIds) {
   const idsSet = new Set(aulaIds);
-  return { ...db, aulas: db.aulas.map((a) => (idsSet.has(a.id) ? { ...a, status: "reposicao" } : a)) };
+  return { ...db, aulas: db.aulas.map((a) => (idsSet.has(a.id) ? { ...a, status: "desmarcada" } : a)) };
 }
 
 // aula elegível a gerar reposição: status de desmarque, ainda sem reposição vinculada, e
@@ -77,12 +77,14 @@ export function podeGerarReposicao(aula) {
 // com a referência de volta (reposicaoId) — uma vez setado, a origem nunca mais aparece
 // como elegível em podeGerarReposicao (trava de unicidade: 1 reposição por aula). A
 // reposição herda o mesmo `planoId` da origem: nunca mistura aulas de planos diferentes.
+// Nasce com status "reposicao" (não "pendente"): é assim que a Agenda distingue uma aula
+// de reposição de uma aula normal do plano até ela acontecer (ver PresencasView.jsx).
 export function criarReposicao(db, { origemAulaId, novaData, novoHorario, profissionalId, observacao }) {
   const origem = db.aulas.find((a) => a.id === origemAulaId);
   if (!origem || !podeGerarReposicao(origem)) return db;
   const novaAula = {
     id: uid("aula"), alunoId: origem.alunoId, planoId: origem.planoId,
-    data: novaData, horario: novoHorario, status: "pendente",
+    data: novaData, horario: novoHorario, status: "reposicao",
     profissionalId: profissionalId || null, observacao: observacao || "",
     origemAulaId: origem.id,
   };
@@ -103,8 +105,8 @@ export function alunoTeveAlgumaAula(db, alunoId) {
 }
 
 // cria a aula experimental de um aluno — a única aula que pode ser agendada manualmente
-// na Agenda em vez de vir de um plano (ver features/agenda/BuscarOcorrenciaModal.jsx,
-// modo "Aula Experimental"): quando alguém chega no Studio pedindo informação, é
+// na Agenda em vez de vir de um plano (ver features/agenda/OcorrenciaModal.jsx,
+// ação "Aula Experimental"): quando alguém chega no Studio pedindo informação, é
 // oferecida uma aula avulsa pra conhecer o Pilates antes de fechar um plano. Não tem
 // `planoId` porque ainda não existe nenhum plano nesse momento — o chamador já garante
 // (via alunoTeveAlgumaAula) que essa é a primeira aula do aluno.

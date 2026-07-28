@@ -9,17 +9,14 @@ import { getStatusPrioritarioDoDia } from "../../utils/statusDia";
 import { atualizarAula, criarReposicao, moverHorarioMesmoDia, desmarcarAulas, criarAulaExperimental } from "../../utils/aulas";
 import { OcorrenciaModal } from "./OcorrenciaModal";
 import { AulaTimelineDia } from "./AulaTimelineDia";
-import { BuscarOcorrenciaModal } from "./BuscarOcorrenciaModal";
-import { AgendarReposicaoModal } from "../alunos/AgendarReposicaoModal";
 
 // tela "Agenda": calendário mensal + lista de aulas do dia selecionado — cada aula já é
 // um registro real gerado a partir do plano (ver utils/aulas.js); a Agenda edita
 // (status, profissional, observação, reposição) e só cria uma aula do zero no caso
-// especial da aula experimental (aluno sem plano ainda). O botão "+ ocorrência" busca um
-// aluno e resolve as três ações que dependem de achar a aula certa (ou o aluno certo)
-// sem navegar dia a dia pelo calendário: desmarcar (uma ou várias aulas futuras),
-// reposição (agendar a nova data de uma aula já desmarcada) e aula experimental (a
-// primeira aula de alguém sem plano) — ver BuscarOcorrenciaModal.jsx.
+// especial da aula experimental (aluno sem plano ainda). O botão "+ ocorrência" e o
+// clique num card abrem o mesmo modal único (ver OcorrenciaModal.jsx) — ele resolve
+// tudo (editar, desmarcar, reposição, aula experimental) sem empilhar uma segunda
+// janela, com ou sem uma aula já pré-selecionada.
 export function AgendaView({ db, setDb }) {
   const hoje = new Date();
   const [ano, setAno] = useState(hoje.getFullYear());
@@ -27,7 +24,6 @@ export function AgendaView({ db, setDb }) {
   const [diaSelecionado, setDiaSelecionado] = useState(toISO(hoje));
   const [itemEditando, setItemEditando] = useState(null);
   const [buscaAberta, setBuscaAberta] = useState(false);
-  const [aulaParaReposicao, setAulaParaReposicao] = useState(null);
   const [turno, setTurno] = useState("manha");
 
   const hojeISO = toISO(hoje);
@@ -53,14 +49,21 @@ export function AgendaView({ db, setDb }) {
   const aulasDoDiaSelecionado = contagemPorDia[diaSelecionado] || [];
   const fisios = db.users.filter((u) => u.papel === "fisio");
 
-  function salvarAula(patch) {
-    setDb((prev) => atualizarAula(prev, itemEditando.id, patch));
+  function fecharOcorrencia() {
     setItemEditando(null);
+    setBuscaAberta(false);
   }
 
-  function agendarReposicao(payload) {
-    setDb((prev) => criarReposicao(prev, { origemAulaId: itemEditando.id, ...payload }));
-    setItemEditando(null);
+  function salvarAula(patch) {
+    setDb((prev) => atualizarAula(prev, itemEditando.id, patch));
+    fecharOcorrencia();
+  }
+
+  // "Reposição" (ver OcorrenciaModal.jsx) — `origemAulaId` já vem resolvido pelo modal,
+  // seja da aula do card clicado ou da aula escolhida na lista de busca por aluno.
+  function agendarReposicao({ origemAulaId, ...payload }) {
+    setDb((prev) => criarReposicao(prev, { origemAulaId, ...payload }));
+    fecharOcorrencia();
   }
 
   // drag-and-drop: mover uma aula pra outro horário do mesmo dia (ver utils/aulas.js)
@@ -68,39 +71,20 @@ export function AgendaView({ db, setDb }) {
     setDb((prev) => moverHorarioMesmoDia(prev, aula.id, novoHorario));
   }
 
-  // "Desmarcar" (ver BuscarOcorrenciaModal.jsx) — desmarca de uma vez uma ou várias
-  // aulas selecionadas; cada uma continua independente, a reposição de cada uma é
-  // agendada depois, individualmente.
-  function desmarcarAulasDaBusca(aulaIds) {
+  // "Desmarcar" (ver OcorrenciaModal.jsx) — desmarca de uma vez uma ou várias aulas
+  // (uma única, vinda de um card, ou a seleção múltipla da busca por aluno); cada uma
+  // continua independente, a reposição de cada uma é agendada depois, individualmente.
+  function handleDesmarcarAulas(aulaIds) {
     setDb((prev) => desmarcarAulas(prev, aulaIds));
-    setBuscaAberta(false);
+    fecharOcorrencia();
   }
 
-  // "Reposição" (ver BuscarOcorrenciaModal.jsx) — aula já desmarcada encontrada pela
-  // busca: abre direto o AgendarReposicaoModal (sem passar pelo OcorrenciaModal, já
-  // que a única ação que faz sentido aqui é marcar a nova data). Também move o
-  // calendário pro dia dessa aula, pra fazer sentido visualmente depois de fechar.
-  function abrirReposicaoDaBusca(aula) {
-    const [anoAula, mesAula] = aula.data.split("-").map(Number);
-    setAno(anoAula);
-    setMes(mesAula - 1);
-    setDiaSelecionado(aula.data);
-    setAulaParaReposicao(aula);
-    setBuscaAberta(false);
-  }
-
-  function salvarReposicaoDaBusca(payload) {
-    setDb((prev) => criarReposicao(prev, { origemAulaId: aulaParaReposicao.id, ...payload }));
-    setAulaParaReposicao(null);
-  }
-
-  // "Aula Experimental" (ver BuscarOcorrenciaModal.jsx) — a única aula que pode ser
-  // criada manualmente na Agenda, sem vir de um plano (ver
-  // utils/aulas.js:criarAulaExperimental): pra quem chega no Studio pedindo informação
-  // e ainda não tem plano nenhum.
-  function agendarExperimentalDaBusca(alunoId, { data, horario, profissionalId, observacao }) {
+  // "Aula Experimental" (ver OcorrenciaModal.jsx) — a única aula que pode ser criada
+  // manualmente na Agenda, sem vir de um plano (ver utils/aulas.js:criarAulaExperimental):
+  // pra quem chega no Studio pedindo informação e ainda não tem plano nenhum.
+  function agendarExperimental(alunoId, { data, horario, profissionalId, observacao }) {
     setDb((prev) => criarAulaExperimental(prev, { alunoId, data, horario, profissionalId, observacao }));
-    setBuscaAberta(false);
+    fecharOcorrencia();
   }
 
   const celulas = [];
@@ -189,33 +173,16 @@ export function AgendaView({ db, setDb }) {
         </Card>
       </div>
 
-      {itemEditando && (
+      {(itemEditando || buscaAberta) && (
         <OcorrenciaModal
           aula={itemEditando}
           fisios={fisios}
           db={db}
-          onClose={() => setItemEditando(null)}
+          onClose={fecharOcorrencia}
           onSalvar={salvarAula}
+          onDesmarcarAulas={handleDesmarcarAulas}
           onAgendarReposicao={agendarReposicao}
-        />
-      )}
-
-      {buscaAberta && (
-        <BuscarOcorrenciaModal
-          db={db}
-          fisios={fisios}
-          onClose={() => setBuscaAberta(false)}
-          onAbrirReposicao={abrirReposicaoDaBusca}
-          onDesmarcarAulas={desmarcarAulasDaBusca}
-          onAgendarExperimental={agendarExperimentalDaBusca}
-        />
-      )}
-
-      {aulaParaReposicao && (
-        <AgendarReposicaoModal
-          aula={aulaParaReposicao} fisios={fisios} db={db}
-          onClose={() => setAulaParaReposicao(null)}
-          onSave={salvarReposicaoDaBusca}
+          onAgendarExperimental={agendarExperimental}
         />
       )}
     </div>

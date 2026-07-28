@@ -7,12 +7,12 @@ import { getAulasDoDia } from "./agenda";
 // banco) no futuro sem mexer em quem chama.
 export const CAPACIDADE_MAXIMA_HORARIO = 4;
 
-// true quando a aula efetivamente ocupa uma vaga naquele horário — "Reposição" (aula
-// desmarcada, pendente de reagendamento) libera a vaga automaticamente (o aluno deixou
+// true quando a aula efetivamente ocupa uma vaga naquele horário — "Desmarcada" (aula
+// cancelada, pendente de reagendamento) libera a vaga automaticamente (o aluno deixou
 // de ocupar aquele horário, mesmo que a aula continue no histórico); todos os demais
-// status (Pendente, Presença, Falta, Desmarcou Última Hora) continuam ocupando normalmente.
+// status, incluindo "Reposição" (a aula nova já agendada), continuam ocupando normalmente.
 export function ocupaVaga(status) {
-  return status !== "reposicao";
+  return status !== "desmarcada";
 }
 
 // vagas ocupadas num horário específico, dentro de uma lista de aulas já carregada (ex.:

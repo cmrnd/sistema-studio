@@ -32,10 +32,10 @@ export function getRelatorioPlano(aluno, plano, db) {
   const contagens = {
     presencas: aulasPlano.filter((a) => a.status === "presenca").length,
     faltas: aulasPlano.filter((a) => a.status === "falta").length,
-    // "reposicao" é o status que o desmarque na Agenda já grava (Desmarcou e Studio
+    // "desmarcada" é o status que o desmarque na Agenda já grava (Desmarcou e Studio
     // Desmarcou foram unificados nesse único status — ver constants.js:AULA_STATUS):
     // a aula não vai acontecer e fica pendente até ganhar uma nova data.
-    pendentesReposicao: aulasPlano.filter((a) => a.status === "reposicao").length,
+    pendentesReposicao: aulasPlano.filter((a) => a.status === "desmarcada").length,
     desmarquesUltimaHora: aulasPlano.filter((a) => a.status === "desmarcou_ultima_hora").length,
     reposicoes: aulasPlano.filter((a) => !!a.origemAulaId).length,
     aulasDisponiveis: aulasPlano.filter((a) => a.status === "pendente").length,
