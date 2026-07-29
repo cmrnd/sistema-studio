@@ -72,6 +72,16 @@ export const AULA_STATUS = [
 // reposição (aula simplesmente perdida).
 export const STATUS_ELEGIVEL_REPOSICAO = ["desmarcada", "desmarcou_ultima_hora"];
 
+// fisio responsável por um aluno (cadastro/edição, ver AlunoForm.jsx) — "ambas" existe
+// porque Thais e Juliana às vezes dividem o acompanhamento do mesmo aluno; quem tem esse
+// valor aparece na lista de responsabilidade das duas na tela Fisio, não só de uma (ver
+// features/fisio/FisioView.jsx).
+export const RESPONSAVEIS_FISIO = [
+  { id: "thais", label: "Thais" },
+  { id: "juliana", label: "Juliana" },
+  { id: "ambas", label: "Thais e Juliana" },
+];
+
 // tipos de plano disponíveis no cadastro (ver features/planos/PlanoForm.jsx) — `meses`
 // é usado por utils/planos.js:calcularDataFimPlano pra sugerir a data de término
 // automaticamente; "personalizado" não tem duração fixa (`meses: null`), então a data

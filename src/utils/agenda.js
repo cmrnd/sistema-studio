@@ -28,7 +28,6 @@ export function enriquecerAula(db, a) {
     key: a.id,
     alunoNome: aluno?.nome || "Aluno removido",
     modalidade: aluno?.modalidade,
-    instrutor: aluno?.instrutor,
     responsavelFisioPadrao: aluno?.responsavelFisio,
     profissionalNome: nomeUsuario(db, a.profissionalId),
     origemData: origem?.data,

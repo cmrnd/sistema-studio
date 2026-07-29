@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, Edit2, Cake, Phone, Mail, MapPin, Briefcase, IdCard, FileText } from "lucide-react";
 import { C } from "../../theme";
 import { Card, Badge, StatusBadge, EmptyState, Button, Indicador } from "../../components/ui";
-import { ANAMNESE_PERGUNTAS, DIAS_SEMANA_ABREV } from "../../constants";
+import { ANAMNESE_PERGUNTAS, DIAS_SEMANA_ABREV, RESPONSAVEIS_FISIO } from "../../constants";
 import { getIdade, formatDateBR, toISO } from "../../utils/date";
 import { contarAulasRealizadas } from "../../utils/agenda";
 import { getRelatorioPlano } from "../../utils/relatorio";
@@ -33,7 +33,7 @@ export function FichaAluno({ aluno, planos, fisios = [], db, setDb, onBack, onEd
           <div style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center" }}>
             <StatusBadge status={aluno.status} />
             <Badge tone="sage">{aluno.modalidade}</Badge>
-            {aluno.responsavelFisio && <Badge tone="accent">Fisio: {aluno.responsavelFisio === "thais" ? "Thais" : "Juliana"}</Badge>}
+            {aluno.responsavelFisio && <Badge tone="accent">Fisio: {RESPONSAVEIS_FISIO.find((r) => r.id === aluno.responsavelFisio)?.label}</Badge>}
           </div>
         </div>
         <Button variant="secondary" icon={Edit2} onClick={onEdit}>Editar</Button>

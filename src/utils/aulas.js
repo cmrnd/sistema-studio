@@ -73,6 +73,21 @@ export function podeGerarReposicao(aula) {
   return STATUS_ELEGIVEL_REPOSICAO.includes(aula.status) && !aula.reposicaoId && !aula.origemAulaId;
 }
 
+// reverte uma ou várias aulas desmarcadas de volta pro estado "pendente" — desfaz o
+// desmarque (ver desmarcarAulas) pra quando o aluno muda de ideia (ex.: desmarcou o mês
+// inteiro por causa de uma viagem que acabou não acontecendo) e o horário ainda está
+// livre. Só reverte quem ainda é elegível a gerar reposição (mesma regra de
+// podeGerarReposicao): se a aula já ganhou uma reposição vinculada (`reposicaoId`), essa
+// reposição já é uma aula própria e independente — reverter aqui não mexe nela, então
+// simplesmente ignora a aula original nesse caso (fica como estava).
+export function reverterDesmarque(db, aulaIds) {
+  const idsSet = new Set(aulaIds);
+  return {
+    ...db,
+    aulas: db.aulas.map((a) => (idsSet.has(a.id) && podeGerarReposicao(a) ? { ...a, status: "pendente" } : a)),
+  };
+}
+
 // cria a aula de reposição vinculada à aula original (origemAulaId) e marca a original
 // com a referência de volta (reposicaoId) — uma vez setado, a origem nunca mais aparece
 // como elegível em podeGerarReposicao (trava de unicidade: 1 reposição por aula). A

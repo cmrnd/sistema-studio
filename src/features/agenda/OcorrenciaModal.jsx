@@ -1,14 +1,31 @@
 import { useState } from "react";
-import { Check, CalendarSearch, Sparkles } from "lucide-react";
+import { Check, CalendarSearch, Sparkles, Undo2 } from "lucide-react";
 import { C, inputStyle } from "../../theme";
 import { Modal, Field, Button, PresencaStatusBadge, SearchSelect, SegmentedControl, EmptyState } from "../../components/ui";
-import { AULA_STATUS, HORARIOS_TURNO } from "../../constants";
+import { AULA_STATUS, HORARIOS_TURNO, MESES } from "../../constants";
 import { formatDateBR, diaSemanaLabel, parseISO, toISO } from "../../utils/date";
 import { getAulasFuturasDoAluno, getAulasDoAluno } from "../../utils/agenda";
 import { podeGerarReposicao, alunoTeveAlgumaAula } from "../../utils/aulas";
 import { CAPACIDADE_MAXIMA_HORARIO, horarioLotadoData } from "../../utils/ocupacao";
 
 const POR_PAGINA = 12;
+
+// agrupa uma lista de aulas (já ordenada por data) em blocos por mês/ano — mesmo padrão
+// de agrupamento usado no Histórico de Aulas da Ficha do Aluno (ver
+// features/alunos/HistoricoAulasCard.jsx), aqui reaproveitado pra separar visualmente as
+// aulas do modo "Desmarcar" e permitir selecionar um mês inteiro de uma vez (útil quando
+// o aluno pede pausa do plano por um mês).
+function agruparAulasPorMes(aulas) {
+  const grupos = [];
+  for (const a of aulas) {
+    const d = parseISO(a.data);
+    const chave = `${d.getFullYear()}-${d.getMonth()}`;
+    const ultimo = grupos[grupos.length - 1];
+    if (ultimo?.chave === chave) ultimo.aulas.push(a);
+    else grupos.push({ chave, mes: d.getMonth(), ano: d.getFullYear(), aulas: [a] });
+  }
+  return grupos;
+}
 
 // a Agenda cuida só do AGENDAMENTO da aula (agendar/remarcar/desmarcar/repor) — Presença,
 // Falta e Desmarcou Última Hora são status de EXECUÇÃO da aula e só existem na tela
@@ -34,10 +51,13 @@ const STATUS_PRESENCAS_OWNED = ["presenca", "falta", "desmarcou_ultima_hora"];
 // elegível — formulário de nova data direto, sem lista intermediária, já que a aula alvo
 // já é conhecida).
 // `aula` nula (botão "+ ocorrência"): primeiro busca o aluno; depois as ações são
-// "desmarcar" (multi-seleção das aulas futuras "pendente"), "reposição" (lista das aulas
-// elegíveis do aluno — escolher uma revela o mesmo formulário de nova data, inline) e
-// "aula experimental" (só se o aluno ainda não teve nenhuma aula).
-export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarcarAulas, onAgendarReposicao, onAgendarExperimental }) {
+// "desmarcar" (multi-seleção das aulas futuras "pendente", separadas por mês — dá pra
+// selecionar um mês inteiro de uma vez), "reposição" (lista das aulas elegíveis do aluno
+// — escolher uma revela o mesmo formulário de nova data, inline), "reverter" (desfaz o
+// desmarque em massa, devolvendo pro horário fixo "pendente" — mesma lista/agrupamento
+// de "reposição", pra quando o motivo do desmarque não aconteceu de verdade) e "aula
+// experimental" (só se o aluno ainda não teve nenhuma aula).
+export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarcarAulas, onReverterAulas, onAgendarReposicao, onAgendarExperimental }) {
   const hojeISO = toISO(new Date());
 
   // --- entrada por busca de aluno (só quando não há `aula` pré-selecionada) ---
@@ -76,10 +96,17 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
   // só faz sentido desmarcar uma aula que ainda vai acontecer.
   const aulasFuturas = !aula && alunoId ? getAulasFuturasDoAluno(db, alunoId, hojeISO) : [];
   const aulasParaDesmarcar = aulasFuturas.filter((a) => a.status === "pendente");
+  // mesma lista de aulasParaDesmarcar, só separada por mês pra exibição (ver
+  // agruparAulasPorMes acima) — nenhuma aula a mais nem a menos, é a mesma elegibilidade.
+  const gruposParaDesmarcar = agruparAulasPorMes(aulasParaDesmarcar);
   // elegibilidade pra reposição não olha a data da aula original (ela já foi desmarcada,
   // pode ter sido num dia que já passou) — por isso usa TODAS as aulas do aluno, não só
   // as futuras (ver utils/agenda.js:getAulasDoAluno).
   const aulasParaReposicao = (!aula && alunoId ? getAulasDoAluno(db, alunoId) : []).filter(podeGerarReposicao);
+  // mesma lista de aulasParaReposicao (mesma elegibilidade — ver podeGerarReposicao), só
+  // separada por mês pra exibição no modo "Reverter": qualquer aula que pode ganhar uma
+  // reposição nova também pode simplesmente voltar a ser "pendente" no horário fixo dela.
+  const gruposParaReverter = agruparAulasPorMes(aulasParaReposicao);
   const jaTeveAula = !aula && alunoId ? alunoTeveAlgumaAula(db, alunoId) : true;
 
   // opções do menu, calculadas conforme o contexto (aula de um card vs. busca por aluno)
@@ -92,6 +119,7 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
     : [
         { id: "desmarcar", label: "Desmarcar" },
         { id: "reposicao", label: "Reposição" },
+        { id: "reverter", label: "Reverter" },
         { id: "experimental", label: "Aula Experimental" },
       ];
 
@@ -123,6 +151,18 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
     });
   }
 
+  // seleciona (ou remove, se já estiverem todas selecionadas) de uma vez todas as aulas
+  // de um mês inteiro do modo "Desmarcar" — mesmo Set `selecionadas` de sempre, só um
+  // atalho pra não marcar aula por aula quando o aluno pausa o plano por um mês.
+  function alternarSelecaoMes(idsDoMes) {
+    setSelecionadas((prev) => {
+      const todasSelecionadas = idsDoMes.every((id) => prev.has(id));
+      const novo = new Set(prev);
+      idsDoMes.forEach((id) => (todasSelecionadas ? novo.delete(id) : novo.add(id)));
+      return novo;
+    });
+  }
+
   function salvarEdicao() {
     onSalvar({ profissionalId: profissionalId || null, observacao, status });
   }
@@ -130,6 +170,10 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
   function confirmarDesmarque() {
     if (aula) onDesmarcarAulas([aula.id]);
     else onDesmarcarAulas([...selecionadas]);
+  }
+
+  function confirmarReversao() {
+    onReverterAulas([...selecionadas]);
   }
 
   const aulaAlvoAtual = aula || aulaAlvoReposicao;
@@ -172,7 +216,7 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
     : "Buscar ocorrência";
 
   return (
-    <Modal title={titulo} onClose={onClose} width={aula ? 480 : 760}>
+    <Modal title={titulo} onClose={onClose} width={aula ? 480 : 760} minHeight={!aula && !alunoId ? 420 : undefined}>
       {!aula && !alunoId && (
         <Field label="Aluno">
           <SearchSelect
@@ -298,34 +342,45 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
                   </div>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  {aulasParaDesmarcar.slice(0, visiveis).map((a) => (
-                    <label
-                      key={a.id}
-                      style={{
-                        display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 9, cursor: "pointer",
-                        border: `1px solid ${selecionadas.has(a.id) ? C.accent : C.borderSoft}`,
-                        background: selecionadas.has(a.id) ? C.accentSoft : C.bg,
-                      }}
-                    >
-                      <input type="checkbox" checked={selecionadas.has(a.id)} onChange={() => alternarSelecao(a.id)} />
-                      <span className="ss-mono" style={{ fontSize: 12.5, fontWeight: 600 }}>
-                        {formatDateBR(a.data)} · {a.horario}
-                        <span style={{ fontWeight: 500, color: C.inkSoft }}> · {diaSemanaLabel(parseISO(a.data).getDay())}</span>
-                      </span>
-                    </label>
-                  ))}
+                {/* separado por mês (ex.: pausa do plano por um mês inteiro) — cada
+                    grupo tem seu próprio atalho de seleção, mas é o mesmo Set
+                    `selecionadas` e o mesmo botão "Desmarcar" de sempre no final. */}
+                <div className="ss-scroll" style={{ display: "flex", flexDirection: "column", gap: 16, maxHeight: 420, overflowY: "auto", padding: "2px 2px 0" }}>
+                  {gruposParaDesmarcar.map((grupo) => {
+                    const idsDoMes = grupo.aulas.map((a) => a.id);
+                    const mesInteiroSelecionado = idsDoMes.every((id) => selecionadas.has(id));
+                    return (
+                      <div key={grupo.chave}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                          <span className="ss-mono" style={{ fontSize: 11.5, fontWeight: 700, color: C.accentDark, textTransform: "uppercase", letterSpacing: 0.4 }}>
+                            {MESES[grupo.mes]} de {grupo.ano}
+                          </span>
+                          <button type="button" onClick={() => alternarSelecaoMes(idsDoMes)} style={{ background: "none", border: "none", color: C.accent, fontSize: 11.5, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+                            {mesInteiroSelecionado ? "Remover seleção do mês" : "Selecionar mês inteiro"}
+                          </button>
+                        </div>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                          {grupo.aulas.map((a) => (
+                            <label
+                              key={a.id}
+                              style={{
+                                display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 9, cursor: "pointer",
+                                border: `1px solid ${selecionadas.has(a.id) ? C.accent : C.borderSoft}`,
+                                background: selecionadas.has(a.id) ? C.accentSoft : C.bg,
+                              }}
+                            >
+                              <input type="checkbox" checked={selecionadas.has(a.id)} onChange={() => alternarSelecao(a.id)} />
+                              <span className="ss-mono" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                                {formatDateBR(a.data)} · {a.horario}
+                                <span style={{ fontWeight: 500, color: C.inkSoft }}> · {diaSemanaLabel(parseISO(a.data).getDay())}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-
-                {aulasParaDesmarcar.length - visiveis > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setVisiveis((v) => v + POR_PAGINA)}
-                    style={{ display: "block", margin: "14px auto 0", background: "none", border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 18px", color: C.inkSoft, fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}
-                  >
-                    Mostrar mais {Math.min(POR_PAGINA, aulasParaDesmarcar.length - visiveis)}
-                  </button>
-                )}
 
                 <div style={{ marginTop: 16 }}>
                   <Button icon={Check} full disabled={selecionadas.size === 0} onClick={confirmarDesmarque}>
@@ -432,6 +487,76 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
                 <Button onClick={salvarReposicao} icon={Check} full disabled={!podeSalvarReposicao}>Salvar</Button>
               </div>
             </>
+          )}
+
+          {acao === "reverter" && !aula && (
+            aulasParaReposicao.length === 0 ? (
+              <EmptyState icon={Undo2} text="Este aluno não tem aulas desmarcadas pra reverter." />
+            ) : (
+              <>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                  <span style={{ fontSize: 12, color: C.inkSoft }}>{selecionadas.size} de {aulasParaReposicao.length} selecionada(s)</span>
+                  <div style={{ display: "flex", gap: 14 }}>
+                    <button type="button" onClick={() => setSelecionadas(new Set(aulasParaReposicao.map((a) => a.id)))} style={{ background: "none", border: "none", color: C.accent, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+                      Selecionar todas
+                    </button>
+                    <button type="button" onClick={() => setSelecionadas(new Set())} style={{ background: "none", border: "none", color: C.inkSoft, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+                      Limpar
+                    </button>
+                  </div>
+                </div>
+
+                <p style={{ fontSize: 12, color: C.inkSoft, margin: "0 0 12px" }}>
+                  Volta a aula pro horário fixo de sempre ("Pendente"), desfazendo o desmarque — só funciona pra quem ainda não ganhou uma reposição agendada.
+                </p>
+
+                {/* mesmo agrupamento por mês do modo "Desmarcar" (ver acima) — útil pra
+                    reverter de uma vez um mês inteiro que foi desmarcado por engano ou
+                    por um motivo que não aconteceu (ex.: viagem cancelada). */}
+                <div className="ss-scroll" style={{ display: "flex", flexDirection: "column", gap: 16, maxHeight: 380, overflowY: "auto", padding: "2px 2px 0" }}>
+                  {gruposParaReverter.map((grupo) => {
+                    const idsDoMes = grupo.aulas.map((a) => a.id);
+                    const mesInteiroSelecionado = idsDoMes.every((id) => selecionadas.has(id));
+                    return (
+                      <div key={grupo.chave}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                          <span className="ss-mono" style={{ fontSize: 11.5, fontWeight: 700, color: C.accentDark, textTransform: "uppercase", letterSpacing: 0.4 }}>
+                            {MESES[grupo.mes]} de {grupo.ano}
+                          </span>
+                          <button type="button" onClick={() => alternarSelecaoMes(idsDoMes)} style={{ background: "none", border: "none", color: C.accent, fontSize: 11.5, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+                            {mesInteiroSelecionado ? "Remover seleção do mês" : "Selecionar mês inteiro"}
+                          </button>
+                        </div>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                          {grupo.aulas.map((a) => (
+                            <label
+                              key={a.id}
+                              style={{
+                                display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 9, cursor: "pointer",
+                                border: `1px solid ${selecionadas.has(a.id) ? C.accent : C.borderSoft}`,
+                                background: selecionadas.has(a.id) ? C.accentSoft : C.bg,
+                              }}
+                            >
+                              <input type="checkbox" checked={selecionadas.has(a.id)} onChange={() => alternarSelecao(a.id)} />
+                              <span className="ss-mono" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                                {formatDateBR(a.data)} · {a.horario}
+                                <span style={{ fontWeight: 500, color: C.inkSoft }}> · {diaSemanaLabel(parseISO(a.data).getDay())}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div style={{ marginTop: 16 }}>
+                  <Button icon={Undo2} full disabled={selecionadas.size === 0} onClick={confirmarReversao}>
+                    Reverter {selecionadas.size > 0 ? selecionadas.size : ""} aula{selecionadas.size === 1 ? "" : "s"} selecionada{selecionadas.size === 1 ? "" : "s"}
+                  </Button>
+                </div>
+              </>
+            )
           )}
 
           {acao === "experimental" && !aula && (

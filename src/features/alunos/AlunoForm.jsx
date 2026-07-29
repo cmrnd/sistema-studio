@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { C, inputStyle } from "../../theme";
 import { Modal, Field, Button } from "../../components/ui";
-import { MODALIDADES, ANAMNESE_PERGUNTAS } from "../../constants";
+import { MODALIDADES, ANAMNESE_PERGUNTAS, RESPONSAVEIS_FISIO } from "../../constants";
 import { toISO } from "../../utils/date";
 
 const ANAMNESE_VAZIA = {
@@ -34,7 +34,7 @@ export function AlunoForm({ initial, onSave, onClose }) {
   const [form, setForm] = useState({
     nome: "", dataNascimento: "", telefone: "", email: "", cep: "", endereco: "", cpf: "", profissao: "",
     dataMatricula: toISO(new Date()), status: "ativo", modalidade: MODALIDADES[0],
-    instrutor: "", responsavelFisio: "", observacoes: "",
+    responsavelFisio: "", observacoes: "",
     anamnese: ANAMNESE_VAZIA,
     ...initial,
   });
@@ -117,13 +117,11 @@ export function AlunoForm({ initial, onSave, onClose }) {
               {MODALIDADES.map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           </Field>
-          <Field label="Instrutor(a)"><input className="ss-input" style={inputStyle} value={form.instrutor} onChange={(e) => set("instrutor", e.target.value)} /></Field>
         </div>
         <Field label="Responsável fisio (se aplicável)">
           <select className="ss-input" style={inputStyle} value={form.responsavelFisio || ""} onChange={(e) => set("responsavelFisio", e.target.value || null)}>
             <option value="">Nenhum</option>
-            <option value="thais">Thais</option>
-            <option value="juliana">Juliana</option>
+            {RESPONSAVEIS_FISIO.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
         </Field>
         <Field label="Observações / ficha clínica">

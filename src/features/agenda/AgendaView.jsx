@@ -6,7 +6,7 @@ import { DIAS_SEMANA_ABREV, MESES, TURNOS, AULA_STATUS } from "../../constants";
 import { pad, toISO, formatDateBR, diasNoMes } from "../../utils/date";
 import { getAulasDoDia } from "../../utils/agenda";
 import { getStatusPrioritarioDoDia } from "../../utils/statusDia";
-import { atualizarAula, criarReposicao, moverHorarioMesmoDia, desmarcarAulas, criarAulaExperimental } from "../../utils/aulas";
+import { atualizarAula, criarReposicao, moverHorarioMesmoDia, desmarcarAulas, criarAulaExperimental, reverterDesmarque } from "../../utils/aulas";
 import { OcorrenciaModal } from "./OcorrenciaModal";
 import { AulaTimelineDia } from "./AulaTimelineDia";
 
@@ -76,6 +76,14 @@ export function AgendaView({ db, setDb }) {
   // continua independente, a reposição de cada uma é agendada depois, individualmente.
   function handleDesmarcarAulas(aulaIds) {
     setDb((prev) => desmarcarAulas(prev, aulaIds));
+    fecharOcorrencia();
+  }
+
+  // "Reverter" (ver OcorrenciaModal.jsx) — desfaz o desmarque de uma ou várias aulas,
+  // devolvendo pro estado "pendente" (mesmo horário fixo de sempre). Só se aplica a quem
+  // ainda não ganhou uma reposição vinculada (ver utils/aulas.js:reverterDesmarque).
+  function handleReverterAulas(aulaIds) {
+    setDb((prev) => reverterDesmarque(prev, aulaIds));
     fecharOcorrencia();
   }
 
@@ -181,6 +189,7 @@ export function AgendaView({ db, setDb }) {
           onClose={fecharOcorrencia}
           onSalvar={salvarAula}
           onDesmarcarAulas={handleDesmarcarAulas}
+          onReverterAulas={handleReverterAulas}
           onAgendarReposicao={agendarReposicao}
           onAgendarExperimental={agendarExperimental}
         />

@@ -3,6 +3,7 @@ import { Search, UserPlus, Users } from "lucide-react";
 import { C, inputStyle } from "../../theme";
 import { Card, Button, SectionTitle, StatusBadge, Badge, EmptyState } from "../../components/ui";
 import { uid } from "../../utils/id";
+import { RESPONSAVEIS_FISIO } from "../../constants";
 import { FichaAluno } from "./FichaAluno";
 import { AlunoForm } from "./AlunoForm";
 
@@ -86,9 +87,9 @@ export function AlunosView({ db, setDb }) {
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 600, color: C.ink }}>{a.nome}</div>
-                <div style={{ fontSize: 11.5, color: C.inkSoft }}>{a.modalidade} · {a.instrutor || "sem instrutor"}</div>
+                <div style={{ fontSize: 11.5, color: C.inkSoft }}>{a.modalidade}</div>
               </div>
-              {a.responsavelFisio && <Badge tone="accent">Fisio: {a.responsavelFisio === "thais" ? "Thais" : "Juliana"}</Badge>}
+              {a.responsavelFisio && <Badge tone="accent">Fisio: {RESPONSAVEIS_FISIO.find((r) => r.id === a.responsavelFisio)?.label}</Badge>}
               <StatusBadge status={a.status} />
             </div>
           ))
