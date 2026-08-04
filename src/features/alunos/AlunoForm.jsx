@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { C, inputStyle } from "../../theme";
-import { Modal, Field, Button } from "../../components/ui";
+import { Modal, Field, Button, StatusBadge } from "../../components/ui";
 import { MODALIDADES, ANAMNESE_PERGUNTAS, RESPONSAVEIS_FISIO } from "../../constants";
-import { toISO } from "../../utils/date";
+import { toISO, formatDateBR } from "../../utils/date";
+import { getNomePlano, getStatusPlanoExibicao } from "../../utils/planos";
 
 const ANAMNESE_VAZIA = {
   jaPraticouPilates: "", regiaoDor: "", intensidadeDor: "", tempoDor: "", pioraDor: "", melhoraDor: "",
@@ -23,10 +24,12 @@ function Secao({ titulo, children }) {
   );
 }
 
-// modal de cadastro/edição de aluno — dados pessoais, anamnese (pré-cadastro) e dados do
-// plano. Dias/horário das aulas e capacidade máxima por horário agora vivem no plano
-// (ver features/planos/PlanoForm.jsx), não mais aqui.
-export function AlunoForm({ initial, onSave, onClose }) {
+// modal de cadastro/edição de aluno — dados pessoais, anamnese (pré-cadastro) e dados da
+// matrícula. Plano é assunto só da aba Planos (ver features/alunos/PlanosTab.jsx /
+// features/planos/PlanoForm.jsx): criar ou cancelar um plano não acontece por aqui —
+// este formulário só mostra o histórico de planos do aluno como consulta (ativo/
+// encerrado/cancelado), pra não duplicar em dois lugares a mesma ação.
+export function AlunoForm({ initial, planos = [], onSave, onClose }) {
   // merge (não substituição): um aluno cadastrado antes desta mudança não tem
   // cep/cpf/profissao/anamnese — se `initial` simplesmente sobrescrevesse o
   // objeto de defaults inteiro (como `initial || {...}` fazia antes), esses
@@ -38,6 +41,14 @@ export function AlunoForm({ initial, onSave, onClose }) {
     anamnese: ANAMNESE_VAZIA,
     ...initial,
   });
+
+  const hojeISO = toISO(new Date());
+  // histórico de planos do aluno, só consulta (mais recente primeiro) — igual à lista da
+  // aba Planos (ver PlanosTab.jsx), só que sem o botão "Novo plano" nem seleção: aqui é
+  // só pra saber se ele está com plano ativo ou não sem precisar trocar de tela.
+  const planosDoAluno = initial
+    ? planos.filter((p) => p.alunoId === initial.id).sort((a, b) => b.dataInicio.localeCompare(a.dataInicio))
+    : [];
 
   function set(field, value) { setForm((f) => ({ ...f, [field]: value })); }
   function setAnamnese(campo, valor) { setForm((f) => ({ ...f, anamnese: { ...f.anamnese, [campo]: valor } })); }
@@ -103,7 +114,7 @@ export function AlunoForm({ initial, onSave, onClose }) {
         })}
       </Secao>
 
-      <Secao titulo="Plano e horários">
+      <Secao titulo="Matrícula">
         <div className="ss-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 14px" }}>
           <Field label="Data de matrícula"><input type="date" className="ss-input" style={inputStyle} value={form.dataMatricula} onChange={(e) => set("dataMatricula", e.target.value)} /></Field>
           <Field label="Status">
@@ -128,6 +139,27 @@ export function AlunoForm({ initial, onSave, onClose }) {
           <textarea className="ss-input" style={{ ...inputStyle, minHeight: 64, resize: "vertical" }} value={form.observacoes} onChange={(e) => set("observacoes", e.target.value)} />
         </Field>
       </Secao>
+
+      {initial && (
+        <Secao titulo="Plano">
+          {planosDoAluno.length === 0 ? (
+            <p style={{ fontSize: 12, color: C.inkSoft, margin: 0 }}>Nenhum plano cadastrado ainda.</p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+              {planosDoAluno.map((p) => (
+                <div key={p.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "9px 11px", borderRadius: 9, background: C.bg }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{getNomePlano(p)}</span>
+                  <span className="ss-mono" style={{ fontSize: 11.5, color: C.inkSoft }}>{formatDateBR(p.dataInicio)} — {formatDateBR(p.dataFim)}</span>
+                  <StatusBadge status={getStatusPlanoExibicao(p, hojeISO)} />
+                </div>
+              ))}
+            </div>
+          )}
+          <p style={{ fontSize: 11.5, color: C.inkSoft, marginTop: 10, marginBottom: 0 }}>
+            Criar ou cancelar um plano se faz pela aba Planos.
+          </p>
+        </Secao>
+      )}
 
       <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
         <Button variant="secondary" onClick={onClose} full>Cancelar</Button>

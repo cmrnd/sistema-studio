@@ -49,7 +49,7 @@ export function AlunosView({ db, setDb }) {
           onBack={() => setSelecionadoId(null)}
           onEdit={() => setEditando(alunoSelecionado)}
         />
-        {editando && <AlunoForm initial={editando} onClose={() => setEditando(null)} onSave={salvarAluno} />}
+        {editando && <AlunoForm initial={editando} planos={db.planos} onClose={() => setEditando(null)} onSave={salvarAluno} />}
       </>
     );
   }

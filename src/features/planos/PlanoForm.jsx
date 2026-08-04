@@ -6,7 +6,7 @@ import { DIAS_SEMANA, DIAS_SEMANA_ABREV, HORARIOS_OFICIAIS, TIPOS_PLANO, FREQUEN
 import { toISO } from "../../utils/date";
 import { uid } from "../../utils/id";
 import { horarioPlanoLotado } from "../../utils/ocupacao";
-import { calcularDataFimPlano } from "../../utils/planos";
+import { calcularDataFimPlano, getStatusPlanoExibicao } from "../../utils/planos";
 import { gerarTextoPlano } from "./gerarTextoPlano";
 
 // modal "Novo plano": tipo de plano (com data de término sugerida automaticamente),
@@ -28,6 +28,13 @@ export function PlanoForm({ alunos, planos, fisios, alunoFixo, onClose, onSave }
   const [copiado, setCopiado] = useState(false);
 
   const aluno = alunoFixo || alunos.find((a) => a.id === alunoId);
+
+  // o Studio trabalha só com uma modalidade (Pilates) — não faz sentido um aluno ter mais
+  // de um plano ativo ao mesmo tempo, então bloqueia a criação enquanto já existir um
+  // (ver utils/planos.js:getStatusPlanoExibicao); cancelar o plano atual continua sendo
+  // uma ação da aba Planos, não daqui.
+  const hojeISO = toISO(new Date());
+  const jaTemPlanoAtivo = planos.some((p) => p.alunoId === alunoId && getStatusPlanoExibicao(p, hojeISO) === "ativo");
 
   // tipo de plano define a duração (ver utils/planos.js:calcularDataFimPlano) — muda a
   // sugestão de término automaticamente; "personalizado" não sugere nada, fica por
@@ -57,7 +64,7 @@ export function PlanoForm({ alunos, planos, fisios, alunoFixo, onClose, onSave }
   // capacidade — ver utils/ocupacao.js) — bloqueia o salvamento; cada dia pode ter um
   // horário diferente, então a checagem é por par, não só por dia.
   const diasLotados = horariosSemana.filter((h) => horarioPlanoLotado(planos, alunos, h.diaSemana, h.horario)).map((h) => h.diaSemana);
-  const podeGerar = !!alunoId && horariosSemana.length > 0 && !!dataFim && diasLotados.length === 0;
+  const podeGerar = !!alunoId && horariosSemana.length > 0 && !!dataFim && diasLotados.length === 0 && !jaTemPlanoAtivo;
 
   function gerar() {
     const nomeProfissional = fisios.find((f) => f.id === profissionalPadraoId)?.nome;
@@ -89,6 +96,12 @@ export function PlanoForm({ alunos, planos, fisios, alunoFixo, onClose, onSave }
                 {alunos.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
               </select>
             </Field>
+          )}
+
+          {jaTemPlanoAtivo && (
+            <p style={{ fontSize: 12, color: C.danger, marginTop: alunoFixo ? 0 : -8, marginBottom: 14 }}>
+              {aluno?.nome} já tem um plano ativo — cancele o plano atual na aba Planos antes de criar um novo.
+            </p>
           )}
 
           <Field label="Tipo do plano">
