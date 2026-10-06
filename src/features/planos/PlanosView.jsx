@@ -40,7 +40,7 @@ export function PlanosView({ db, setDb }) {
 
   return (
     <div className="ss-fade">
-      <SectionTitle subtitle="Histórico de planos de todos os alunos, com modelo pronto para gerar novos.">Planos</SectionTitle>
+      <SectionTitle subtitle="Histórico de planos de todos os alunos, com modelo pronto para gerar novos.">Planos e pacotes</SectionTitle>
 
       <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ position: "relative", flex: 1, minWidth: 200 }}>

@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Search } from "lucide-react";
 import { C } from "../../theme";
-import { Card, Button, SectionTitle, SegmentedControl } from "../../components/ui";
-import { DIAS_SEMANA_ABREV, MESES, TURNOS, AULA_STATUS } from "../../constants";
+import { Card, Button, SectionTitle } from "../../components/ui";
+import { DIAS_SEMANA_ABREV, MESES, AULA_STATUS } from "../../constants";
 import { pad, toISO, formatDateBR, diasNoMes } from "../../utils/date";
 import { getAulasDoDia } from "../../utils/agenda";
 import { getStatusPrioritarioDoDia } from "../../utils/statusDia";
@@ -10,7 +10,7 @@ import { atualizarAula, criarReposicao, moverHorarioMesmoDia, desmarcarAulas, cr
 import { OcorrenciaModal } from "./OcorrenciaModal";
 import { AulaTimelineDia } from "./AulaTimelineDia";
 
-// tela "Agenda": calendário mensal + lista de aulas do dia selecionado — cada aula já é
+// tela "Calendário": calendário mensal + lista de aulas do dia selecionado — cada aula já é
 // um registro real gerado a partir do plano (ver utils/aulas.js); a Agenda edita
 // (status, profissional, observação, reposição) e só cria uma aula do zero no caso
 // especial da aula experimental (aluno sem plano ainda). O botão "+ ocorrência" e o
@@ -24,7 +24,12 @@ export function AgendaView({ db, setDb }) {
   const [diaSelecionado, setDiaSelecionado] = useState(toISO(hoje));
   const [itemEditando, setItemEditando] = useState(null);
   const [buscaAberta, setBuscaAberta] = useState(false);
-  const [turno, setTurno] = useState("manha");
+  // data/horário vindos do duplo clique na grade do dia (ver AulaTimelineDia.jsx) —
+  // pré-preenchem o modal de ocorrência; null quando aberto pelo botão "+ ocorrência"
+  const [sugestaoOcorrencia, setSugestaoOcorrencia] = useState(null);
+  // só tem efeito em tela estreita (calendário empilhado em cima da agenda — ver
+  // .ss-agenda-calendario-recolhido em GlobalStyle.jsx); no desktop ele fica sempre visível
+  const [calendarioRecolhido, setCalendarioRecolhido] = useState(false);
 
   const hojeISO = toISO(hoje);
   const totalDias = diasNoMes(ano, mes);
@@ -52,6 +57,14 @@ export function AgendaView({ db, setDb }) {
   function fecharOcorrencia() {
     setItemEditando(null);
     setBuscaAberta(false);
+    setSugestaoOcorrencia(null);
+  }
+
+  // duplo clique num espaço vazio da grade: abre o mesmo modal do "+ ocorrência", já
+  // com a data selecionada e o horário clicado
+  function novaOcorrenciaNoHorario(horario) {
+    setSugestaoOcorrencia({ data: diaSelecionado, horario });
+    setBuscaAberta(true);
   }
 
   function salvarAula(patch) {
@@ -100,16 +113,24 @@ export function AgendaView({ db, setDb }) {
   for (let d = 1; d <= totalDias; d++) celulas.push(d);
 
   return (
-    <div className="ss-fade">
-      <SectionTitle subtitle="Aulas fixas, reposições e desmarques do ano todo.">Agenda</SectionTitle>
+    // .ss-agenda-tela (GlobalStyle.jsx): no desktop a tela ocupa a altura da janela e só
+    // a lista de horários rola; em tela estreita volta a ter altura livre, empilhada
+    <div className="ss-fade ss-agenda-tela">
+      <SectionTitle subtitle="Aulas fixas, reposições e desmarques do ano todo.">Calendário</SectionTitle>
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button onClick={() => mudarMes(-1)} style={{ border: `1px solid ${C.border}`, background: "#fff", borderRadius: 8, padding: 6, cursor: "pointer" }}><ChevronLeft size={16} /></button>
           <span className="ss-display" style={{ fontSize: 15.5, fontWeight: 700, minWidth: 150, textAlign: "center" }}>{MESES[mes]} {ano}</span>
           <button onClick={() => mudarMes(1)} style={{ border: `1px solid ${C.border}`, background: "#fff", borderRadius: 8, padding: 6, cursor: "pointer" }}><ChevronRight size={16} /></button>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {/* recolher/mostrar o calendário: só aparece em tela estreita (.ss-agenda-toggle) */}
+          <span className="ss-agenda-toggle" style={{ display: "none" }}>
+            <Button variant="secondary" icon={calendarioRecolhido ? ChevronDown : ChevronUp} onClick={() => setCalendarioRecolhido((r) => !r)}>
+              {calendarioRecolhido ? "Mostrar calendário" : "Ocultar calendário"}
+            </Button>
+          </span>
           <Button variant="secondary" icon={Search} onClick={() => setBuscaAberta(true)}>+ ocorrência</Button>
           <Button variant="secondary" onClick={() => { setMes(hoje.getMonth()); setAno(hoje.getFullYear()); setDiaSelecionado(hojeISO); }}>Hoje</Button>
         </div>
@@ -118,7 +139,7 @@ export function AgendaView({ db, setDb }) {
       {/* calendário cresce até um teto confortável; a largura extra (ex: com a sidebar
           recolhida) vai toda para o painel de horários, que é quem se beneficia dela */}
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 620px) minmax(300px, 1fr)", gap: 16 }} className="ss-grid-agenda">
-        <Card style={{ padding: 14 }}>
+        <Card style={{ padding: 14 }} className={`ss-scroll ss-agenda-calendario${calendarioRecolhido ? " ss-agenda-calendario-recolhido" : ""}`}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 4, marginBottom: 6 }}>
             {DIAS_SEMANA_ABREV.map((d) => (
               <div key={d} className="ss-mono" style={{ textAlign: "center", fontSize: 11, color: C.inkSoft, fontWeight: 600, padding: "4px 0" }}>{d}</div>
@@ -168,22 +189,22 @@ export function AgendaView({ db, setDb }) {
           </div>
         </Card>
 
-        <Card>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <h3 className="ss-display" style={{ fontSize: 14.5, fontWeight: 700, margin: 0, whiteSpace: "nowrap" }}>{formatDateBR(diaSelecionado)}</h3>
-              <div style={{ width: 190, flexShrink: 0 }}>
-                <SegmentedControl options={TURNOS} value={turno} onChange={setTurno} />
-              </div>
-            </div>
-          </div>
-          <AulaTimelineDia aulas={aulasDoDiaSelecionado} turno={turno} onEditar={setItemEditando} onMoverAula={moverAula} />
+        {/* a data fica fora da área que rola (.ss-agenda-lista), então continua visível
+            no topo enquanto a lista de horários rola */}
+        <Card className="ss-agenda-dia">
+          <h3 className="ss-display" style={{ fontSize: 14.5, fontWeight: 700, margin: "0 0 12px", whiteSpace: "nowrap" }}>{formatDateBR(diaSelecionado)}</h3>
+          {/* `key`: remonta a lista a cada data, pra rolar de novo até o horário atual / primeira aula */}
+          <AulaTimelineDia
+            key={diaSelecionado} aulas={aulasDoDiaSelecionado} ehHoje={diaSelecionado === hojeISO}
+            onEditar={setItemEditando} onMoverAula={moverAula} onNovaOcorrencia={novaOcorrenciaNoHorario}
+          />
         </Card>
       </div>
 
       {(itemEditando || buscaAberta) && (
         <OcorrenciaModal
           aula={itemEditando}
+          sugestao={sugestaoOcorrencia}
           fisios={fisios}
           db={db}
           onClose={fecharOcorrencia}

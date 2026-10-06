@@ -1,4 +1,4 @@
-import { Home, CalendarDays, Users, HeartPulse, FileText, DollarSign, ClipboardCheck } from "lucide-react";
+import { Home, Users, HeartPulse, DollarSign, LayoutDashboard } from "lucide-react";
 
 export const DIAS_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 export const DIAS_SEMANA_ABREV = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -31,14 +31,15 @@ export const HORARIOS_DIA = ["07:00", "08:00", "09:00", "10:00", "11:00"];
 export const HORARIOS_NOITE = ["15:00", "16:00", "17:00", "18:15", "19:15", "20:15"];
 export const HORARIOS_OFICIAIS = [...HORARIOS_DIA, ...HORARIOS_NOITE];
 
-// turnos usados no seletor da Home, da tela de Presenças e da Agenda (um período por vez)
+// turnos usados no seletor da tela Hoje e da tela de Frequência (um período por vez)
 export const TURNOS = [
   { id: "manha", label: "Manhã" },
   { id: "tarde", label: "Tarde / Noite" },
 ];
 
-// horários oficiais por turno usados na Agenda (seletor de "Novo horário" da reposição
-// e no filtro de turno do painel do dia). Fixos no front-end nesta etapa; no futuro
+// horários oficiais por turno usados no seletor de "Novo horário" da reposição
+// (OcorrenciaModal). A lista de horários do Calendário não usa mais isto — ela vem
+// do horário de funcionamento em config/studio.js. Fixos no front-end nesta etapa; no futuro
 // virão do banco de dados — por isso ficam isolados aqui em vez de reaproveitar
 // HORARIOS_DIA/HORARIOS_NOITE, que servem outras telas (Alunos, Home) e não devem mudar.
 export const HORARIOS_TURNO = {
@@ -121,15 +122,52 @@ export const FERIADOS = [
   { data: "2027-01-01", nome: "Confraternização Universal" },
 ];
 
-export const NAV_ITEMS = [
-  { id: "inicio", label: "Início", icon: Home, roles: ["admin", "instrutor", "fisio"] },
-  { id: "agenda", label: "Agenda", icon: CalendarDays, roles: ["admin", "instrutor", "fisio"] },
-  { id: "presencas", label: "Presenças", icon: ClipboardCheck, roles: ["admin", "instrutor", "fisio"] },
-  { id: "alunos", label: "Alunos", icon: Users, roles: ["admin", "instrutor"] },
-  { id: "fisio", label: "Fisio", icon: HeartPulse, roles: ["admin", "fisio"] },
-  { id: "planos", label: "Planos", icon: FileText, roles: ["admin"] },
-  { id: "financeiro", label: "Financeiro", icon: DollarSign, roles: ["admin"] },
+const TODOS_OS_PAPEIS = ["admin", "instrutor", "fisio"];
+
+// menu lateral: menus principais (expansíveis) com seus submenus. Cada submenu é
+// uma tela — o `id` é o que fica em `view` no App.jsx e no hash da URL
+// (ex: #/alunos-presencas). `roles` só simula a visibilidade por perfil no
+// front-end; a permissão de verdade vai ser validada no backend na integração.
+// Um menu principal some sozinho quando nenhum submenu dele é visível pro papel
+// (ver utils/navegacao.js:getMenusDoPapel). Menu sem `itens` (ex: Dashboard) não tem
+// submenus: ele mesmo é a tela, com seus próprios `roles`.
+export const NAV_MENUS = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["admin"] },
+  {
+    id: "inicio", label: "Agenda", icon: Home,
+    itens: [
+      { id: "agenda-dia", label: "Hoje", roles: TODOS_OS_PAPEIS },
+      { id: "agenda", label: "Calendário", roles: TODOS_OS_PAPEIS },
+    ],
+  },
+  {
+    id: "alunos", label: "Alunos", icon: Users,
+    itens: [
+      { id: "alunos-cadastro", label: "Cadastro de alunos", roles: TODOS_OS_PAPEIS },
+      { id: "alunos-presencas", label: "Frequência", roles: TODOS_OS_PAPEIS },
+      { id: "alunos-planos", label: "Planos e pacotes", roles: TODOS_OS_PAPEIS },
+      { id: "alunos-reposicoes", label: "Reposições", roles: ["admin"] },
+    ],
+  },
+  {
+    id: "fisios", label: "Fisioterapeutas", icon: HeartPulse,
+    itens: [
+      { id: "fisios-cadastro", label: "Lista de fisioterapeutas", roles: TODOS_OS_PAPEIS },
+      { id: "fisios-acompanhamento", label: "Evolução dos pacientes", roles: TODOS_OS_PAPEIS },
+    ],
+  },
+  {
+    id: "financeiro", label: "Financeiro", icon: DollarSign,
+    itens: [
+      { id: "financeiro-pagamentos", label: "Mensalidades", roles: ["admin"] },
+      { id: "financeiro-contas", label: "Despesas do studio", roles: ["admin"] },
+    ],
+  },
 ];
+
+// tela aberta ao entrar no sistema e destino do redirecionamento quando o perfil
+// não tem acesso à tela pedida
+export const VIEW_PADRAO = "agenda-dia";
 
 export const PAPEL_LABEL = { admin: "Administração", instrutor: "Instrutor(a)", fisio: "Fisioterapeuta" };
 

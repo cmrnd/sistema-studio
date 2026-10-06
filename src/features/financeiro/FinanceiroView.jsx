@@ -7,6 +7,7 @@ import { toISO } from "../../utils/date";
 import { formatMoney } from "../../utils/format";
 import { uid } from "../../utils/id";
 import { getNomePlano } from "../../utils/planos";
+import { getCobrancasDoMes } from "../../utils/financeiro";
 
 // tela "Financeiro": sub-abas de Pagamentos e Resumo geral
 export function FinanceiroView({ db, setDb }) {
@@ -20,12 +21,8 @@ export function FinanceiroView({ db, setDb }) {
 
   const planosAtivos = db.planos.filter((p) => p.status === "ativo");
 
-  // --- dados da aba Pagamentos ---
-  const linhas = planosAtivos.map((p) => {
-    const aluno = db.alunos.find((a) => a.id === p.alunoId);
-    const pagamento = db.pagamentos.find((pg) => pg.alunoId === p.alunoId && pg.mes === mes && pg.ano === ano);
-    return { plano: p, aluno, pagamento };
-  });
+  // --- dados da aba Pagamentos --- (mesmo cálculo usado no Dashboard, ver utils/financeiro.js)
+  const linhas = getCobrancasDoMes(db, mes, ano);
 
   const totalPago = linhas.reduce((acc, l) => acc + (l.pagamento?.status === "pago" ? (l.pagamento.valor ?? l.plano.valorMensal) : 0), 0);
   const totalPendente = linhas.reduce((acc, l) => acc + (l.pagamento?.status !== "pago" ? (l.pagamento?.valor ?? l.plano.valorMensal) : 0), 0);
@@ -43,11 +40,7 @@ export function FinanceiroView({ db, setDb }) {
 
   // --- dados da aba Resumo ---
   // planos ativos sem pagamento "pago" no mês atual = contas a vencer
-  const linhasResumoMes = planosAtivos.map((p) => {
-    const aluno = db.alunos.find((a) => a.id === p.alunoId);
-    const pg = db.pagamentos.find((pag) => pag.alunoId === p.alunoId && pag.mes === mesAtual && pag.ano === anoAtual);
-    return { plano: p, aluno, pagamento: pg };
-  });
+  const linhasResumoMes = getCobrancasDoMes(db, mesAtual, anoAtual);
   const contasAVencer = linhasResumoMes
     .filter((l) => !l.pagamento || l.pagamento.status !== "pago")
     .reduce((acc, l) => acc + (l.pagamento?.valor ?? l.plano.valorMensal), 0);
@@ -70,7 +63,7 @@ export function FinanceiroView({ db, setDb }) {
 
   return (
     <div className="ss-fade">
-      <SectionTitle subtitle="Pagamentos de alunos e visão geral do financeiro.">Financeiro</SectionTitle>
+      <SectionTitle subtitle="Pagamentos de alunos e visão geral do financeiro.">Mensalidades</SectionTitle>
 
       {/* seletor de sub-aba */}
       <div style={{ display: "flex", gap: 4, background: C.borderSoft, borderRadius: 9, padding: 3, marginBottom: 20, width: "fit-content" }}>

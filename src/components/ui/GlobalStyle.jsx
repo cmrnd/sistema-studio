@@ -22,6 +22,30 @@ export function GlobalStyle() {
       .ss-bloco-aula:hover { filter: brightness(0.96); }
       .ss-sidebar-icon-btn:hover { background: rgba(255,255,255,0.1); }
 
+      /* Calendário (AgendaView.jsx) no desktop: a tela ocupa exatamente a altura do
+         <main> (100vh menos o padding de 28px em cima e embaixo, ver App.jsx), então a
+         página não rola — só a lista de horários (.ss-agenda-lista) e, se não couber,
+         o calendário mensal. */
+      .ss-agenda-tela { display: flex; flex-direction: column; height: calc(100vh - 56px); }
+      .ss-agenda-tela .ss-grid-agenda { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+      .ss-agenda-calendario { overflow-y: auto; }
+      .ss-agenda-dia { display: flex; flex-direction: column; min-height: 0; }
+      .ss-agenda-lista { flex: 1; min-height: 0; }
+
+      /* Calendário em tela estreita (tablet/celular): empilha calendário em cima e
+         agenda embaixo, a página volta a rolar, a lista ganha um teto de altura própria
+         (pra data continuar fixa no topo dela) e aparece o botão de recolher o calendário.
+         Breakpoint maior que o de página porque as duas colunas lado a lado já ficam
+         espremidas bem antes do menu lateral virar gaveta. */
+      @media (max-width: 1024px) {
+        .ss-agenda-tela { height: auto; }
+        .ss-agenda-tela .ss-grid-agenda { grid-template-columns: 1fr !important; grid-template-rows: none; }
+        .ss-agenda-calendario { overflow-y: visible; width: 100%; max-width: 620px; }
+        .ss-agenda-calendario-recolhido { display: none; }
+        .ss-agenda-toggle { display: inline-flex !important; }
+        .ss-agenda-lista { flex: none; max-height: 70vh; }
+      }
+
       /* breakpoint de página: menu lateral vira gaveta, grids de página colapsam.
          estilo inline não reage a media query, por isso todo layout sensível ao
          viewport precisa de uma classe (ver comentário completo no topo do bloco
@@ -39,12 +63,6 @@ export function GlobalStyle() {
         .ss-sidebar-collapse-btn { display: none !important; }
         .ss-mobile-topbar { display: flex !important; }
         .ss-main { padding: 16px !important; }
-
-        /* Agenda: aulas simultâneas de um horário — no desktop é grid de colunas
-           iguais; no mobile vira lista rolável (mesmo padrão já usado no
-           mini-timeline "Aulas de hoje" do Dashboard), pra não espremer os cards
-           infinitamente quando há várias aulas no mesmo horário. */
-        .ss-aulas-horario { display: flex !important; overflow-x: auto; }
       }
 
       /* breakpoint de componente: grids de campos dentro de modais. bem menor que

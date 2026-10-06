@@ -1,12 +1,17 @@
-import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { C } from "../../theme";
-import { NAV_ITEMS, PAPEL_LABEL } from "../../constants";
+import { PAPEL_LABEL } from "../../constants";
+import { getMenusDoPapel, getMenuDaView } from "../../utils/navegacao";
 import logo from "../../assets/logo-juliana-barros.png";
 
 const LARGURA_EXPANDIDA = 218;
 const LARGURA_RECOLHIDA = 64;
 
-// menu lateral: navegação entre telas (filtrada por papel do usuário) + sair.
+// menu lateral: menus principais expansíveis (Início, Alunos...) com os submenus
+// de cada tela, filtrados por papel do usuário (ver constants.js:NAV_MENUS) + sair.
+// Todos abrem/fecham ao clicar; o menu da tela aberta se expande sozinho sempre
+// que a tela muda, mas pode ser fechado normalmente depois.
 // no desktop pode ser recolhido para um trilho só de ícones, liberando espaço
 // pro conteúdo principal — a largura anima via transition e o <main> ganha o
 // espaço automaticamente por ser flex:1 no layout do App. No mobile (ver
@@ -14,11 +19,36 @@ const LARGURA_RECOLHIDA = 64;
 // (`position:fixed` + translateX), aberta pelo botão ☰ do App.jsx
 // (`mobileAberto`) e fechada pelo backdrop ou ao navegar (`onFecharMobile`).
 export function Sidebar({ loggedUser, view, setView, onLogout, collapsed, onToggleCollapsed, mobileAberto, onFecharMobile }) {
-  const items = NAV_ITEMS.filter((i) => i.roles.includes(loggedUser.papel));
+  const menus = getMenusDoPapel(loggedUser.papel);
+  const menuAtivo = getMenuDaView(view);
+  const [abertos, setAbertos] = useState(() => new Set([menuAtivo]));
+  // ao trocar de tela (pelo menu ou pelo hash da URL), garante o menu dela aberto —
+  // ajuste de estado durante o render, sem useEffect (padrão recomendado pelo React)
+  const [menuAtivoAnterior, setMenuAtivoAnterior] = useState(menuAtivo);
+  if (menuAtivo !== menuAtivoAnterior) {
+    setMenuAtivoAnterior(menuAtivo);
+    setAbertos((prev) => new Set(prev).add(menuAtivo));
+  }
 
   function irPara(id) {
     setView(id);
     onFecharMobile?.();
+  }
+
+  // no trilho recolhido não há espaço pros submenus: clicar no ícone expande o
+  // menu lateral já com esse menu aberto
+  function clicarMenu(id) {
+    if (collapsed) {
+      setAbertos((prev) => new Set(prev).add(id));
+      onToggleCollapsed();
+      return;
+    }
+    setAbertos((prev) => {
+      const novo = new Set(prev);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo;
+    });
   }
 
   return (
@@ -56,26 +86,61 @@ export function Sidebar({ loggedUser, view, setView, onLogout, collapsed, onTogg
         <img src={logo} alt="Logo Juliana Barros" style={{ width: 30, height: 30, borderRadius: 8, objectFit: "cover", flexShrink: 0 }} />
         {!collapsed && <span className="ss-display" style={{ fontWeight: 700, fontSize: 11, color: "#fff", whiteSpace: "nowrap" }}>Pilates Juliana Barros</span>}
       </div>
-      <nav style={{ flex: 1, padding: collapsed ? "6px 8px" : "6px 12px" }}>
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = view === item.id;
+      <nav className="ss-scroll" style={{ flex: 1, padding: collapsed ? "6px 8px" : "6px 12px", overflowY: "auto" }}>
+        {menus.map((menu) => {
+          const Icon = menu.icon;
+          const contemTelaAberta = menu.id === menuAtivo;
+          // menu sem submenus (ex: Dashboard): o próprio botão abre a tela
+          const ehFolha = !menu.itens;
+          const aberto = !collapsed && !ehFolha && abertos.has(menu.id);
           return (
-            <button
-              key={item.id}
-              onClick={() => irPara(item.id)}
-              title={collapsed ? item.label : undefined}
-              style={{
-                display: "flex", alignItems: "center", gap: collapsed ? 0 : 10, width: "100%", padding: collapsed ? "10px 0" : "10px 12px",
-                justifyContent: collapsed ? "center" : "flex-start",
-                marginBottom: 3, borderRadius: 9, border: "none", cursor: "pointer", textAlign: "left",
-                background: active ? "rgba(226, 213, 203, 0.18)" : "transparent",
-                color: active ? "#fff" : C.sidebarText, fontSize: 13.5, fontWeight: active ? 700 : 500,
-              }}
-            >
-              <Icon size={16} color={active ? C.accent : C.sidebarText} style={{ flexShrink: 0 }} />
-              {!collapsed && item.label}
-            </button>
+            <div key={menu.id} style={{ marginBottom: 3 }}>
+              <button
+                onClick={() => (ehFolha ? irPara(menu.id) : clicarMenu(menu.id))}
+                title={collapsed ? menu.label : undefined}
+                aria-expanded={collapsed || ehFolha ? undefined : aberto}
+                aria-current={ehFolha && contemTelaAberta ? "page" : undefined}
+                style={{
+                  display: "flex", alignItems: "center", gap: collapsed ? 0 : 10, width: "100%", padding: collapsed ? "10px 0" : "10px 12px",
+                  justifyContent: collapsed ? "center" : "flex-start",
+                  borderRadius: 9, border: "none", cursor: "pointer", textAlign: "left",
+                  // recolhido não mostra o submenu, então o destaque da tela aberta vai pro ícone
+                  // do menu; num menu sem submenus o destaque fica sempre nele
+                  background: (collapsed || ehFolha) && contemTelaAberta ? "rgba(226, 213, 203, 0.18)" : "transparent",
+                  color: contemTelaAberta ? "#fff" : C.sidebarText, fontSize: 13.5, fontWeight: contemTelaAberta ? 700 : 500,
+                }}
+              >
+                <Icon size={16} color={contemTelaAberta ? C.accent : C.sidebarText} style={{ flexShrink: 0 }} />
+                {!collapsed && (
+                  <>
+                    <span style={{ flex: 1 }}>{menu.label}</span>
+                    {!ehFolha && <ChevronDown size={14} style={{ flexShrink: 0, transition: "transform 0.15s ease", transform: aberto ? "rotate(0deg)" : "rotate(-90deg)" }} />}
+                  </>
+                )}
+              </button>
+              {aberto && (
+                <div style={{ marginTop: 2 }}>
+                  {menu.itens.map((item) => {
+                    const active = view === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => irPara(item.id)}
+                        aria-current={active ? "page" : undefined}
+                        style={{
+                          display: "block", width: "100%", padding: "8px 12px 8px 38px", marginBottom: 2,
+                          borderRadius: 9, border: "none", cursor: "pointer", textAlign: "left",
+                          background: active ? "rgba(226, 213, 203, 0.18)" : "transparent",
+                          color: active ? "#fff" : C.sidebarText, fontSize: 13, fontWeight: active ? 700 : 500,
+                        }}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           );
         })}
       </nav>
