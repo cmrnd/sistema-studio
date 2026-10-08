@@ -1,10 +1,14 @@
 import { useState } from "react";
-import { AlertCircle, HeartPulse, TrendingUp, Users, Wallet } from "lucide-react";
+import { AlertCircle, FileDown, FileSpreadsheet, FileText, HeartPulse, TrendingUp, Users, Wallet } from "lucide-react";
 import { C, inputStyle } from "../../theme";
-import { Card, EmptyState, SectionTitle } from "../../components/ui";
+import { Button, Card, EmptyState, Field, SectionTitle } from "../../components/ui";
 import { MESES, RESPONSAVEIS_FISIO } from "../../constants";
 import { formatMoney } from "../../utils/format";
 import { cobrancaPaga, getCobrancasDoMes, getPrevisaoReceita, getSalarioFisio, valorDaCobranca } from "../../utils/financeiro";
+import { pad, toISO } from "../../utils/date";
+import { getRelatorioStudio } from "../../utils/relatorioStudio";
+import { exportarRelatorioPdf } from "../../utils/exportarRelatorio";
+import { exportarRelatorioPlanilha } from "../../utils/exportarRelatorioPlanilha";
 
 const MESES_ABREV = MESES.map((m) => m.slice(0, 3));
 const ALTURA_GRAFICO = 160;
@@ -99,6 +103,68 @@ function BarraContagem({ rotulo, valor, total }) {
   );
 }
 
+// exportar o resumo do studio num período escolhido (data inicial e final, inclusivas).
+// O relatório vem de utils/relatorioStudio.js e é só formatado aqui na hora de exportar.
+function ExportarRelatorio({ db }) {
+  const hoje = new Date();
+  const hojeISO = toISO(hoje);
+  const [dataInicio, setDataInicio] = useState(`${hoje.getFullYear()}-${pad(hoje.getMonth() + 1)}-01`);
+  const [dataFim, setDataFim] = useState(hojeISO);
+  const periodoValido = dataInicio && dataFim && dataInicio <= dataFim;
+  // a planilha é montada de forma assíncrona (a biblioteca do Excel é carregada no clique)
+  const [gerandoPlanilha, setGerandoPlanilha] = useState(false);
+  const [erro, setErro] = useState(null);
+
+  async function exportar(formato) {
+    if (!periodoValido) return;
+    setErro(null);
+    const relatorio = getRelatorioStudio(db, dataInicio, dataFim, hojeISO);
+    if (formato === "pdf") {
+      exportarRelatorioPdf(relatorio);
+      return;
+    }
+    setGerandoPlanilha(true);
+    try {
+      await exportarRelatorioPlanilha(relatorio);
+    } catch (e) {
+      console.error(e);
+      setErro("Não foi possível gerar a planilha. Tente de novo.");
+    } finally {
+      setGerandoPlanilha(false);
+    }
+  }
+
+  return (
+    <Card style={{ marginBottom: 16 }}>
+      <TituloCard icon={FileDown}>Exportar relatório do período</TituloCard>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: "0 12px", flexWrap: "wrap" }}>
+        <div style={{ width: 170 }}>
+          <Field label="Data inicial">
+            <input type="date" className="ss-input" style={inputStyle} value={dataInicio} max={dataFim || undefined} onChange={(e) => setDataInicio(e.target.value)} />
+          </Field>
+        </div>
+        <div style={{ width: 170 }}>
+          <Field label="Data final">
+            <input type="date" className="ss-input" style={inputStyle} value={dataFim} min={dataInicio || undefined} onChange={(e) => setDataFim(e.target.value)} />
+          </Field>
+        </div>
+        {/* mesmo recuo inferior do Field, pra os botões alinharem com os campos */}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+          <Button icon={FileText} onClick={() => exportar("pdf")} disabled={!periodoValido}>Exportar PDF</Button>
+          <Button variant="secondary" icon={FileSpreadsheet} onClick={() => exportar("planilha")} disabled={!periodoValido || gerandoPlanilha}>
+            {gerandoPlanilha ? "Gerando planilha..." : "Exportar planilha (Excel)"}
+          </Button>
+        </div>
+      </div>
+      <p style={{ fontSize: 11.5, color: periodoValido && !erro ? C.inkSoft : C.danger, margin: 0 }}>
+        {erro || (periodoValido
+          ? "Mensalidades, aulas, salários, alunos, planos e reposições. No PDF, escolha \"Salvar como PDF\" na janela de impressão."
+          : "A data inicial precisa ser igual ou anterior à data final.")}
+      </p>
+    </Card>
+  );
+}
+
 // tela "Dashboard" (só administração): fluxo de caixa do mês, previsão de receita pelos
 // planos vigentes, alunos ativos por fisioterapeuta e salário das fisioterapeutas. Tudo
 // é calculado na hora a partir do db (sem cache), então qualquer pagamento lançado em
@@ -130,6 +196,8 @@ export function PainelView({ db }) {
     // lineHeight explícito: o :root (index.css) fixa 26px de altura de linha, alto demais pros números
     <div className="ss-fade" style={{ lineHeight: 1.35 }}>
       <SectionTitle subtitle="Fluxo de caixa, previsão de receita, alunos e salários do studio.">Dashboard</SectionTitle>
+
+      <ExportarRelatorio db={db} />
 
       <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
         <select className="ss-input" style={{ ...inputStyle, width: 160 }} value={mes} onChange={(e) => setMes(Number(e.target.value))}>

@@ -2,6 +2,8 @@
 // existe tela de configurações: por enquanto é só editar aqui. Na integração com o
 // backend, esses valores passam a vir do cadastro de cada studio no banco.
 export const CONFIG_STUDIO = {
+  // nome exibido no cabeçalho dos relatórios exportados (tela Dashboard)
+  nome: "Pilates Juliana Barros",
   // horário de funcionamento: início e fim da grade do dia no Calendário, com uma
   // linha a cada `intervaloMinutos` (ex: 06:00–22:00 de 60 em 60 min → marcas de
   // 06:00 a 21:00, grade terminando às 22:00). Aula fora disso estende a grade.
