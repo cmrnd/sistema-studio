@@ -121,7 +121,6 @@ function abaResumo(wb, rel) {
   const t = rel.totalMensalidades;
   const destaques = [
     { rotulo: "RECEBIDO", valor: t.recebido, formato: MOEDA, detalhe: `${t.pagamentosFeitos} pagamento(s) feito(s)` },
-    { rotulo: "FALTA ENTRAR", valor: t.pendente, formato: MOEDA, detalhe: `${t.pagamentosPendentes} pendente(s)` },
     { rotulo: "PREVISTO", valor: t.previsto, formato: MOEDA, detalhe: `${t.previsto > 0 ? Math.round((t.recebido / t.previsto) * 100) : 0}% recebido` },
     { rotulo: "ALUNOS ATIVOS", valor: rel.alunos.ativos, formato: "0", detalhe: `${rel.alunos.novosNoPeriodo} nova(s) matrícula(s)` },
   ];

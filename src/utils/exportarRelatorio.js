@@ -36,7 +36,7 @@ function htmlRelatorio(rel) {
   h1 { font-size: 19px; margin: 0; }
   h2 { font-size: 13px; margin: 20px 0 8px; padding-bottom: 4px; border-bottom: 1.5px solid #23a9a3; break-after: avoid; }
   .sub { color: #555; margin-top: 3px; }
-  .destaques { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+  .destaques { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
   .destaque { border: 1px solid #e5e1d5; border-radius: 8px; padding: 8px 10px; }
   .rotulo { font-size: 9.5px; font-weight: 700; color: #555; text-transform: uppercase; letter-spacing: .3px; }
   .valor { font-size: 15px; font-weight: 700; margin-top: 2px; }
@@ -55,7 +55,6 @@ function htmlRelatorio(rel) {
 
   <div class="destaques">
     ${destaque("Recebido", formatMoney(t.recebido), `${t.pagamentosFeitos} pagamento(s) feito(s)`)}
-    ${destaque("Falta entrar", formatMoney(t.pendente), `${t.pagamentosPendentes} pagamento(s) pendente(s)`)}
     ${destaque("Previsto", formatMoney(t.previsto), `${pctRecebido}% já recebido`)}
     ${destaque("Alunos ativos", String(rel.alunos.ativos), `${rel.alunos.novosNoPeriodo} nova(s) matrícula(s) no período`)}
   </div>

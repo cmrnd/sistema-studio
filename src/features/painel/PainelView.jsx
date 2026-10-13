@@ -211,7 +211,6 @@ export function PainelView({ db }) {
       {/* auto-fit/minmax reflui sozinho conforme a largura, sem breakpoint */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 16 }}>
         <CardMetrica titulo="Recebido" valor={formatMoney(recebido)} detalhe={`${pagas.length} pagamento${pagas.length !== 1 ? "s" : ""} feito${pagas.length !== 1 ? "s" : ""} em ${MESES[mes - 1]}`} />
-        <CardMetrica titulo="Falta entrar" valor={formatMoney(faltaEntrar)} detalhe={`${pendentes.length} pagamento${pendentes.length !== 1 ? "s" : ""} pendente${pendentes.length !== 1 ? "s" : ""}`} />
         <CardMetrica titulo="Previsto no mês" valor={formatMoney(previstoMes)} detalhe={`${pctRecebido}% já recebido`}>
           <div style={{ height: 6, background: C.borderSoft, borderRadius: 3, marginTop: 8, overflow: "hidden" }} aria-hidden>
             <div style={{ width: `${pctRecebido}%`, height: "100%", background: C.accent, borderRadius: 3 }} />
