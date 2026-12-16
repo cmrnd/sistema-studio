@@ -57,7 +57,11 @@ const STATUS_PRESENCAS_OWNED = ["presenca", "falta", "desmarcou_ultima_hora"];
 // desmarque em massa, devolvendo pro horário fixo "pendente" — mesma lista/agrupamento
 // de "reposição", pra quando o motivo do desmarque não aconteceu de verdade) e "aula
 // experimental" (só se o aluno ainda não teve nenhuma aula).
-export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarcarAulas, onReverterAulas, onAgendarReposicao, onAgendarExperimental }) {
+//
+// `sugestao` ({ data, horario }, opcional): vem do duplo clique num espaço vazio da grade
+// do Calendário — já preenche data/horário de "Reposição" e "Aula Experimental" e abre
+// em "Reposição", que é o que faz sentido ao escolher um horário na agenda.
+export function OcorrenciaModal({ aula, sugestao, db, fisios, onClose, onSalvar, onDesmarcarAulas, onReverterAulas, onAgendarReposicao, onAgendarExperimental }) {
   const hojeISO = toISO(new Date());
 
   // --- entrada por busca de aluno (só quando não há `aula` pré-selecionada) ---
@@ -75,8 +79,8 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
   const [obsDesmarcar, setObsDesmarcar] = useState("");
 
   // --- painel "reposição" (data/horário/profissional/observação, nos dois fluxos) ---
-  const [novaData, setNovaData] = useState("");
-  const [novoHorario, setNovoHorario] = useState("");
+  const [novaData, setNovaData] = useState(sugestao?.data || "");
+  const [novoHorario, setNovoHorario] = useState(sugestao?.horario || "");
   const [profissionalReposicao, setProfissionalReposicao] = useState(aula?.profissionalId || "");
   const [observacaoReposicao, setObservacaoReposicao] = useState("");
 
@@ -123,11 +127,12 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
         { id: "experimental", label: "Aula Experimental" },
       ];
 
-  const [acao, setAcao] = useState(aula ? "editar" : "desmarcar");
+  const acaoInicialBusca = sugestao ? "reposicao" : "desmarcar";
+  const [acao, setAcao] = useState(aula ? "editar" : acaoInicialBusca);
 
   function trocarAluno(id) {
     setAlunoId(id);
-    setAcao("desmarcar");
+    setAcao(acaoInicialBusca);
     setSelecionadas(new Set());
     setVisiveis(POR_PAGINA);
     setAulaAlvoReposicao(null);
@@ -138,8 +143,8 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
     setSelecionadas(new Set());
     setVisiveis(POR_PAGINA);
     setAulaAlvoReposicao(null);
-    setNovaData("");
-    setNovoHorario("");
+    setNovaData(sugestao?.data || "");
+    setNovoHorario(sugestao?.horario || "");
     setObservacaoReposicao("");
   }
 
@@ -192,8 +197,8 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
   }
 
   // --- painel "aula experimental" (só no fluxo de busca) ---
-  const [dataExperimental, setDataExperimental] = useState("");
-  const [horarioExperimental, setHorarioExperimental] = useState("");
+  const [dataExperimental, setDataExperimental] = useState(sugestao?.data || "");
+  const [horarioExperimental, setHorarioExperimental] = useState(sugestao?.horario || "");
   const [profissionalExperimental, setProfissionalExperimental] = useState("");
   const [observacaoExperimental, setObservacaoExperimental] = useState("");
   const lotadoExperimental = dataExperimental && horarioExperimental && horarioLotadoData(db, dataExperimental, horarioExperimental);
@@ -213,7 +218,16 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
     ? `${aula.alunoNome} · ${formatDateBR(aula.data)} ${aula.horario}`
     : alunoSelecionado
     ? alunoSelecionado.nome
+    : sugestao
+    ? `Nova ocorrência · ${formatDateBR(sugestao.data)} ${sugestao.horario}`
     : "Buscar ocorrência";
+
+  // horário vindo da grade (ex: 13:00) que não está entre os horários fixos dos turnos:
+  // entra como opção própria nos seletores, senão o <select> mostraria um valor e
+  // salvaria outro
+  const horarioSugeridoForaDosTurnos = sugestao && ![...HORARIOS_TURNO.manha, ...HORARIOS_TURNO.tarde].includes(sugestao.horario)
+    ? sugestao.horario
+    : null;
 
   return (
     <Modal title={titulo} onClose={onClose} width={aula ? 480 : 760} minHeight={!aula && !alunoId ? 420 : undefined}>
@@ -248,12 +262,12 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
                 {statusControladoPorPresencas ? (
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <PresencaStatusBadge status={aula.status} options={AULA_STATUS} />
-                    <span style={{ fontSize: 11.5, color: C.inkSoft }}>Registrado na tela Presenças — não editável por aqui.</span>
+                    <span style={{ fontSize: 11.5, color: C.inkSoft }}>Registrado na tela Frequência — não editável por aqui.</span>
                   </div>
                 ) : ehStatusReposicao ? (
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <PresencaStatusBadge status={aula.status} options={AULA_STATUS} />
-                    <span style={{ fontSize: 11.5, color: C.inkSoft }}>Aula de reposição — vira Presença/Falta na tela Presenças quando acontecer.</span>
+                    <span style={{ fontSize: 11.5, color: C.inkSoft }}>Aula de reposição — vira Presença/Falta na tela Frequência quando acontecer.</span>
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -449,6 +463,13 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
                     onChange={(e) => setNovoHorario(e.target.value)}
                   >
                     <option value="">Selecionar...</option>
+                    {horarioSugeridoForaDosTurnos && (
+                      <optgroup label="Escolhido na agenda">
+                        <option value={horarioSugeridoForaDosTurnos} disabled={horarioSugeridoForaDosTurnos !== novoHorario && novaData && horarioLotadoData(db, novaData, horarioSugeridoForaDosTurnos)}>
+                          {horarioSugeridoForaDosTurnos}
+                        </option>
+                      </optgroup>
+                    )}
                     <optgroup label="Manhã">
                       {HORARIOS_TURNO.manha.map((h) => {
                         const cheio = h !== novoHorario && novaData && horarioLotadoData(db, novaData, h);
@@ -576,6 +597,13 @@ export function OcorrenciaModal({ aula, db, fisios, onClose, onSalvar, onDesmarc
                       onChange={(e) => setHorarioExperimental(e.target.value)}
                     >
                       <option value="">Selecionar...</option>
+                      {horarioSugeridoForaDosTurnos && (
+                        <optgroup label="Escolhido na agenda">
+                          <option value={horarioSugeridoForaDosTurnos} disabled={horarioSugeridoForaDosTurnos !== horarioExperimental && dataExperimental && horarioLotadoData(db, dataExperimental, horarioSugeridoForaDosTurnos)}>
+                            {horarioSugeridoForaDosTurnos}
+                          </option>
+                        </optgroup>
+                      )}
                       <optgroup label="Manhã">
                         {HORARIOS_TURNO.manha.map((h) => {
                           const cheio = h !== horarioExperimental && dataExperimental && horarioLotadoData(db, dataExperimental, h);

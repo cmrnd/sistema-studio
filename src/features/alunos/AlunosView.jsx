@@ -56,7 +56,7 @@ export function AlunosView({ db, setDb }) {
 
   return (
     <div className="ss-fade">
-      <SectionTitle subtitle="Histórico completo, cadastro e status de todos os alunos do studio.">Alunos</SectionTitle>
+      <SectionTitle subtitle="Histórico completo, cadastro e status de todos os alunos do studio.">Cadastro de alunos</SectionTitle>
 
       <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center", justifyContent: "center" }}>
         <div style={{ position: "relative", flex: "1 1 260px", minWidth: 200, maxWidth: 360 }}>

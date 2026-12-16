@@ -71,7 +71,7 @@ export function FisioView({ db, setDb, loggedUser }) {
 
   return (
     <div className="ss-fade">
-      <SectionTitle subtitle="Alunos sob acompanhamento clínico, por profissional responsável.">Fisio</SectionTitle>
+      <SectionTitle subtitle="Alunos sob acompanhamento clínico, por profissional responsável.">Evolução dos pacientes</SectionTitle>
 
       <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
         {podeTrocarAba && (

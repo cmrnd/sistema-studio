@@ -87,7 +87,7 @@ export function PresencasView({ db, setDb, onAlteracoesPendentes }) {
 
   return (
     <div className="ss-fade">
-      <SectionTitle subtitle="Registre o status e o fisioterapeuta responsável por cada aula do turno, e confirme em Salvar alterações.">Presenças</SectionTitle>
+      <SectionTitle subtitle="Registre o status e o fisioterapeuta responsável por cada aula do turno, e confirme em Salvar alterações.">Frequência</SectionTitle>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 16, flexWrap: "wrap" }}>
         <input
